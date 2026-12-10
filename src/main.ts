@@ -5,6 +5,9 @@
 import * as A from "./audio";
 import { board, displayName, player, setNick, submit, type Board, type Row } from "./scores";
 
+import { liveScore } from "./scores";
+liveScore(() => score); // punteggio della partita in corso, per i ping del biglietto
+
 const cv = document.getElementById("c") as HTMLCanvasElement;
 const ctx = cv.getContext("2d")!;
 const safeEl = document.getElementById("safe")!;
