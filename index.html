@@ -6,18 +6,18 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#6ec6ff" />
+    <meta name="theme-color" content="#3f8fdc" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <title>Ponte sullo Stretto</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap" rel="stylesheet" />
     <style>
       html,
       body {
         margin: 0;
         height: 100%;
-        background: #6ec6ff;
+        background: #3f8fdc;
         overflow: hidden;
         overscroll-behavior: none;
         touch-action: none;
@@ -25,7 +25,7 @@
         user-select: none;
         -webkit-touch-callout: none;
         -webkit-tap-highlight-color: transparent;
-        font-family: "Bricolage Grotesque", system-ui, sans-serif;
+        font-family: "Jersey 10", system-ui, sans-serif;
       }
       canvas {
         position: fixed;
@@ -34,6 +34,7 @@
         width: 100%;
         height: 100%;
         touch-action: none;
+        image-rendering: pixelated;
       }
       #safe {
         position: fixed;
@@ -47,7 +48,7 @@
         bottom: calc(18px + env(safe-area-inset-bottom));
         transform: translateX(-50%);
         display: flex;
-        gap: 8px;
+        gap: 12px;
         align-items: center;
       }
       .nick[hidden] {
@@ -55,12 +56,18 @@
       }
       .nick input,
       .nick button {
-        font: 600 16px "Bricolage Grotesque", sans-serif;
-        border: 2px solid #ffffff55;
-        border-radius: 12px;
-        background: #0d2033cc;
+        font: 22px "Jersey 10", system-ui, sans-serif;
+        border: 0;
+        border-radius: 0;
+        background: #fbefd5;
+        color: #2b2238;
+        padding: 6px 12px;
+        box-shadow: 0 -3px 0 #5a3a22, 0 3px 0 #5a3a22, -3px 0 0 #5a3a22, 3px 0 0 #5a3a22, 0 6px 0 #00000055;
+      }
+      .nick button {
+        background: #4caf3a;
         color: #fff;
-        padding: 8px 12px;
+        box-shadow: 0 -3px 0 #1e4a14, 0 3px 0 #1e4a14, -3px 0 0 #1e4a14, 3px 0 0 #1e4a14, 0 6px 0 #00000055;
       }
       .nick input {
         width: 170px;
@@ -68,11 +75,11 @@
         user-select: text;
       }
       .nick input::placeholder {
-        color: #ffffff99;
+        color: #8a6a4a;
       }
       .nick input:focus {
         outline: none;
-        border-color: #ffd400;
+        background: #fff8e8;
       }
       .nick button {
         cursor: pointer;
@@ -84,10 +91,8 @@
         width: 40px;
         height: 40px;
         border: 0;
-        border-radius: 12px;
-        background: #0d203399;
-        color: #fff;
-        font-size: 18px;
+        background: transparent;
+        color: transparent;
         cursor: pointer;
         touch-action: manipulation;
       }
@@ -96,7 +101,7 @@
   <body>
     <canvas id="c"></canvas>
     <div id="safe"></div>
-    <button id="mute" aria-label="audio">♪</button>
+    <button id="mute" aria-label="audio"></button>
     <form class="nick" id="nick" hidden autocomplete="off">
       <input name="nick" maxlength="16" placeholder="il tuo nick" aria-label="nick" enterkeyhint="done" />
       <button type="submit">ok</button>

@@ -1,0 +1,10 @@
+SUBJECT: a satirical chibi caricature of a GENERIC Italian populist politician / government minister (an original cartoon character, not a real person): late 40s, slightly chubby round face, short salt-and-pepper beard and short greyish hair, thick eyebrows, smug grin, wearing a navy-blue hoodie with a big blank white chest panel (leave the panel blank, no letters), jeans, sneakers, a wooden rosary around the neck. Same chibi scale as a construction worker (big head, about 2.5 heads tall).
+ROWS (each frame clearly different, real animation):
+1) IDLE: 2 frames, smug, thumbs up.
+2) WALK CYCLE: 6 frames, proper walk cycle with confident swagger, arms swinging.
+3) SELFIE: 3 frames: holding a smartphone up at arm's length, pouting duck face; then thumbs up; then a white camera flash burst near the phone.
+4) RIBBON CUTTING: 3 frames holding giant golden scissors: scissors open, scissors closing, scissors closed with arms raised proudly.
+5) ROSARY: 2 frames kissing the rosary with closed eyes, then holding it up to the sky.
+6) MEGAPHONE: 2 frames shouting into a red megaphone, mouth wide open.
+7) BINOCULARS: 2 frames looking through binoculars, then pointing angrily forward.
+8) FALL: 2 frames falling, flailing in panic.

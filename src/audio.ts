@@ -193,3 +193,29 @@ export function musicTick() {
     step++;
   }
 }
+
+// ---------- satira: forbici, selfie, fanfara, fuochi, ribaltone ----------
+export const sfxSnip = () => {
+  if (!ac) return;
+  noise(now(), 0.05, 0.25, "highpass", 4000);
+  noise(now() + 0.09, 0.06, 0.3, "highpass", 3500);
+};
+export const sfxShutter = () => {
+  if (!ac) return;
+  noise(now(), 0.03, 0.3, "bandpass", 2500);
+  noise(now() + 0.06, 0.05, 0.25, "bandpass", 1800);
+};
+export const sfxFanfare = () => {
+  if (!ac) return;
+  [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, now() + 0.12 + i * 0.1, i === 5 ? 0.4 : 0.12, "square", 0.06));
+};
+export const sfxBoom = () => {
+  if (!ac) return;
+  noise(now(), 0.5, 0.22, "lowpass", 1400, 120);
+  noise(now() + 0.1, 0.4, 0.05, "highpass", 6000, 3000);
+};
+export const sfxFlip = () => {
+  if (!ac) return;
+  tone(220, now(), 0.5, "sawtooth", 0.06, 880);
+  tone(880, now() + 0.25, 0.5, "sawtooth", 0.05, 220);
+};

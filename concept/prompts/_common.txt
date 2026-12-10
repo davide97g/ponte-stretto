@@ -1,0 +1,8 @@
+Read concept/STYLE.md for the art style (cozy high-detail pixel art like the first attached image, used ONLY as a style reference) and look at the second attached image: it is the APPROVED asset sheet of this game, so match its look, palette, outline colour and level of detail.
+Use your image generation tool to create ONE image: a SPRITE SHEET for a 2D side-view mobile game.
+HARD RULES for the sheet (it will be cut automatically by a script):
+- Background: ONE flat solid pure magenta colour #FF00FF everywhere, no gradient, no texture, no shadows on the background, no ground, no frames, no grid lines, no borders.
+- NO text, NO labels, NO numbers, NO letters, NO watermark anywhere on the sheet.
+- Every sprite/frame is a separate island fully surrounded by magenta, with at least 60 px of magenta between neighbours; nothing touches another sprite or the image edge.
+- Frames are arranged in clean horizontal rows, one row per animation, frames left to right, all frames of a row at the same scale and same baseline, same character size across the whole sheet.
+- All sprites in strict side view facing RIGHT (unless said otherwise), crisp pixel art with a clear chunky pixel grid, 1-2 px dark hue-shifted outline (never pure black), no anti-aliasing, no blur, no magenta inside the sprites.

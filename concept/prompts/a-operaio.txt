@@ -1,0 +1,8 @@
+SUBJECT: "l'operaio", a chibi construction worker (big head, small body, about 2.5 heads tall).
+IMPORTANT REDESIGN: he must NOT look like any famous video-game plumber: NO moustache, NO big round nose, NO overalls, NO cap. Give him his own look: a young clean-shaven lad with a slim build, tanned skin, messy dark curly hair sticking out under a yellow hard hat, big friendly eyes, a small plaster on one cheek, a pencil behind the ear, orange hi-vis vest with reflective stripes over a light-blue t-shirt, dark grey cargo trousers, chunky brown work boots, a walkie-talkie on the belt.
+ROWS (each frame clearly different, real animation):
+1) IDLE: 3 frames of a breathing idle loop (subtle chest up/down, blink in the third frame).
+2) WALK CYCLE: 6 frames of a proper walk cycle: contact (legs apart, right foot forward), down, passing (legs together, one knee up), contact (left foot forward), down, passing; arms swinging opposite to legs; head bobbing. The legs and arms must be in clearly different positions in every frame.
+3) HOLD: 2 frames of him pulling a big lever / cranking a winch with both hands, straining (used while the girder grows).
+4) FALL: 3 frames of him falling: surprised jump with arms up, flailing upside-down-ish tilted, tumbling with hard hat flying off.
+5) CHEER: 3 frames of celebrating: fist pump, jump with both arms up, thumbs up with a wink.

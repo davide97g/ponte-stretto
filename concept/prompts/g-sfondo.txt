@@ -1,0 +1,7 @@
+SUBJECT: parallax background layers for a side-view game set on the Strait of Messina on a bright morning. Here, instead of small sprites, draw 4 WIDE horizontal layers stacked vertically, each separated by at least 60 px of magenta. The SKY must be magenta (transparent) above each layer: only the land/sea shapes are drawn.
+Use a WIDE landscape image (about 2:1).
+LAYERS (each spans the full width of the image, edges clean):
+1) FAR SICILY: hazy pale blue-violet distant coastline of Sicily: low hills on the left half rising to the big snow-capped volcano Etna on the right with a white smoke plume; tiny white town of Messina along the shore; atmospheric perspective (light, low contrast).
+2) MID HILLS: a seamlessly tileable band of hazy blue-green hills (the left and right edges must match so it can repeat), a few tiny white houses.
+3) CALABRIA CLIFF: a near rocky cliff headland occupying the left 60% of the layer, falling to the sea on the right: warm ochre rocks, olive trees, prickly pear cacti with red fruits, cypresses, small white houses with terracotta roofs and a little church with a bell tower, a stone wall; the right 40% is magenta.
+4) MESSINA HARBOUR: the city waterfront of Messina seen from the sea: rows of cream and ochre buildings, palm trees, a cathedral bell tower, and on the right a tall column on the harbour pier topped by a golden statue of the Madonna; warm, detailed, readable.

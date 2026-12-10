@@ -1,0 +1,8 @@
+SUBJECT: HUD and UI pieces for a portrait mobile pixel-art game. NO letters anywhere: every board, button and ribbon is BLANK (the game writes the text later).
+ROWS:
+1) A wide blank wooden signboard panel with nails in the corners and a darker frame (for a counter); a smaller square blank wooden panel; a blank cream parchment panel with a dark brown frame (for a leaderboard), designed so its edges and corners can be 9-sliced.
+2) A blank red news ribbon banner with folded ends (long, thin); a blank white speech bubble with a dark outline and a tail at the bottom-left; a blank white rounded card like a social-network post (for a "tweet"), with a dark outline.
+3) A blank green rounded pixel button and its pressed version (darker, shorter); a blank orange rounded pixel button and its pressed version.
+4) A blank jagged yellow-orange starburst (comic "POW" shape); a blank blue-white water splash burst shape.
+5) Icons, small: a speaker with sound waves; a speaker crossed out; a gold euro coin; a gold medal, a silver medal, a bronze medal; a white smartphone; a small red heart; a blue verified check badge; a yellow hard hat.
+6) A long empty horizontal progress bar frame (wooden) with a separate green fill segment and a small yellow arrow marker.

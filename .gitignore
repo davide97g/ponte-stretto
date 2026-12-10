@@ -1,2 +1,7 @@
 node_modules
 dist
+concept/ref
+concept/out/log-*.txt
+concept/gen/log-*.txt
+concept/gen/done-*.txt
+concept/gen/atlas-preview.png

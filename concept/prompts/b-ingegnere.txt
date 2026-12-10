@@ -1,0 +1,9 @@
+SUBJECTS:
+A) "l'ingegnere", a chibi engineer (big head, small body, about 2.5 heads tall, same scale as a worker): white hard hat, round glasses, neat side-parted grey hair, clean-shaven, white short-sleeved shirt, blue tie, beige trousers, brown shoes, a blue blueprint roll under his arm, a pen in the shirt pocket.
+B) "l'auto di collaudo", a tiny boxy generic old Italian-style city car (no brand, no logo, no number plate text), pale cream body, round headlights, side view facing right, about 1.3x as wide as the engineer is tall.
+ROWS (each frame clearly different, real animation):
+1) ENGINEER IDLE: 3 frames (breathing, then pushing his glasses up with a finger).
+2) ENGINEER WALK CYCLE: 6 frames of a proper walk cycle: contact, down, passing, contact (other leg), down, passing; arms swinging, head bob; legs clearly different each frame.
+3) ENGINEER FALL: 3 frames: shocked jump, flailing with the blueprint flying, tumbling with glasses flying.
+4) ENGINEER CHEER: 2 frames: raising the blueprint triumphantly, jumping.
+5) CAR: 1 frame parked, 4 frames driving (wheels rotated a quarter turn each frame, body bobbing a bit, small exhaust puff), 2 frames falling nose-down tilting.
