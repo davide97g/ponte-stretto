@@ -57,6 +57,13 @@ export async function load() {
   [atlas, fontImg] = await Promise.all([img("atlas.png"), img("font.png")]);
 }
 export const has = (n: string) => n in SP;
+// nomi dei fotogrammi "pre" + i senza creare stringhe nel loop
+const names = new Map<string, string[]>();
+export function nm(pre: string, i: number): string {
+  let a = names.get(pre);
+  if (!a) names.set(pre, (a = []));
+  return a[i] ?? (a[i] = pre + i);
+}
 
 /** Draws a sprite with its anchor (feet / centre, see pack.py) at x,y. */
 export function spr(n: string, x: number, y: number, flip = false) {

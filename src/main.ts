@@ -32,6 +32,31 @@ const C = {
   blue: "#2f6fb0",
 };
 
+// stili di testo fissi (niente oggetti nuovi a ogni frame)
+const T0: G.TextStyle = { c: C.red };
+const T1: G.TextStyle = { c: C.wood };
+const T2: G.TextStyle = { f: "m", c: C.ink };
+const T3: G.TextStyle = { c: "#8a6a4a" };
+const T4: G.TextStyle = { c: C.white, o: "#6b1a14" };
+const T5: G.TextStyle = { c: C.ink };
+const T6: G.TextStyle = { c: C.cream, o: "#4a2a14" };
+const T7: G.TextStyle = { c: C.white, o: "#4a2a14", sh: "#3a1e0c" };
+const T8: G.TextStyle = { c: C.white, o: C.ink, al: "l" };
+const T9: G.TextStyle = { c: C.white, o: C.ink, al: "r" };
+const T10: G.TextStyle = { c: C.white, o: C.ink };
+const T11: G.TextStyle = { c: C.ink, al: "l" };
+const T12: G.TextStyle = { f: "m", c: C.yellow, o: C.ink, sh: "#00000080" };
+const T13: G.TextStyle = { c: C.red, al: "l" };
+const T14: G.TextStyle = { c: C.ink, al: "r" };
+const T15: G.TextStyle = { f: "m", c: C.cream, o: "#4a2a14", sh: "#3a1e0c" };
+const T16: G.TextStyle = { c: C.yellow, o: C.ink };
+const T17: G.TextStyle = { c: C.white, o: "#1e4a14" };
+const T18: G.TextStyle = { c: "#7a8592", al: "l" };
+const T19: G.TextStyle = { c: "#7a8592", al: "r" };
+const T20: G.TextStyle = { f: "m", sc: 2, c: C.white, o: C.ink, sh: "#000000" };
+const T21: G.TextStyle = { c: "#c8d4e4", o: C.ink };
+const T22: G.TextStyle = { c: C.white, o: "#6b2a0a" };
+
 // ---------- layout (pixel di gioco) ----------
 let iw = 0, ih = 0, fieldW = 0, fieldX = 0, S = 1, topY = 0, seaY = 0, horizonY = 0, safeT = 0, safeB = 0;
 let layer: HTMLCanvasElement, lctx: CanvasRenderingContext2D;
@@ -327,6 +352,7 @@ function resetWorld() {
 function newGame() {
   resetWorld();
   score = built = combo = maxCombo = lap = 0;
+  yearStr = "2032*";
   spent = spentShown = START_SPENT;
   for (const p of parts) p.on = false;
   for (const f of floats) f.on = false;
@@ -463,8 +489,11 @@ muteBtn.addEventListener("pointerdown", (e) => {
 
 // ---------- update (passo fisso) ----------
 const STEP = 1 / 120;
+let yearStr = "2032*"; // aggiornato a ogni giro (resetWorld / Messina)
+let menuOff = 26; // nel menu la camera arretra per mostrare tutto il cantiere
 function update(dt: number) {
   t += dt;
+  menuOff = state === "menu" ? 26 : Math.max(0, menuOff - dt * 90);
   shake = Math.max(0, shake - dt * 3);
   flash = Math.max(0, flash - dt * 2.5);
   scorePop = Math.max(0, scorePop - dt * 4);
@@ -624,13 +653,16 @@ function ambient(dt: number) {
     }
   }
 }
+let rc: CanvasRenderingContext2D;
+function rect(col: string, x: number, y: number, w: number, h: number) {
+  rc.fillStyle = col;
+  rc.fillRect(x, y, w, h);
+}
 function drawPlane(c: CanvasRenderingContext2D) {
-  if (!plane.on) return;
+  rc = c;
+  if (!plane.on || state === "dead") return;
   const px = Math.round(plane.x), py = Math.round(plane.y + Math.sin(t * 1.4) * 1.5);
-  const R = (col: string, x: number, y: number, w: number, h: number) => {
-    c.fillStyle = col;
-    c.fillRect(x, y, w, h);
-  };
+  const R = rect;
   R("#5a1a12", px + 1, py + 1, 15, 6);
   R("#e0402e", px + 2, py + 2, 13, 4);
   R("#ffffff", px + 3, py + 3, 11, 1);
@@ -649,7 +681,7 @@ function drawPlane(c: CanvasRenderingContext2D) {
     R("#6b1a14", bx + i, py - 1 + o, Math.min(4, w - i), 13);
     R(C.cream, bx + i, py + o, Math.min(4, w - i), 11);
   }
-  G.text(plane.text, bx + w / 2, py + 5, { c: C.red });
+  G.text(plane.text, bx + w / 2, py + 5, T0);
 }
 
 function landed() {
@@ -744,6 +776,7 @@ function arrived() {
   }
   if (b === 0) {
     lap++;
+    yearStr = `${2032 + lap * 7}*`;
     festa = 5;
     callout = { text: "MESSINA!", sub: "ricorso al TAR: si riparte da capo", life: 0 };
     news("Arrivati a Messina! Salveenee taglia il nastro, il TAR annulla tutto: prima pietra (di nuovo)");
@@ -836,7 +869,7 @@ function layoutDead() {
 // ---------- disegno: helper ----------
 const sx = (wx: number) => fieldX + Math.round(wx * S) - camPx;
 const sy = (wy: number) => topY + Math.round(wy * S);
-const frame = (pre: string, n: number, fps: number, off = 0) => pre + (Math.floor(t * fps + off) % n);
+const frame = (pre: string, n: number, fps: number, off = 0) => G.nm(pre, Math.floor(t * fps + off) % n);
 
 function pylonCanvas(p: Pylon, pw: number) {
   if (p.cv && p.cvGen === gen && p.cv.width === pw + 8) return p.cv;
@@ -912,12 +945,11 @@ function pylonCanvas(p: Pylon, pw: number) {
 }
 
 // ---------- disegno: sfondo ----------
+let sun = 0, night = 0; // 0 giorno -> tramonto -> notte, avvicinandosi a Messina
 function tod() {
-  // 0 giorno -> 1 tramonto -> 2 notte, avvicinandosi a Messina
   const p = state === "menu" ? 0 : progShown;
-  const sun = clamp((p - 0.38) / 0.2, 0, 1);
-  const night = clamp((p - 0.66) / 0.18, 0, 1);
-  return { sun, night };
+  sun = clamp((p - 0.38) / 0.2, 0, 1);
+  night = clamp((p - 0.66) / 0.18, 0, 1);
 }
 function disc(c: CanvasRenderingContext2D, cx: number, cy: number, r: number, fill: string, rim: string) {
   cx = Math.round(cx);
@@ -933,7 +965,7 @@ function disc(c: CanvasRenderingContext2D, cx: number, cy: number, r: number, fi
   }
 }
 function drawSky(c: CanvasRenderingContext2D) {
-  const { sun, night } = tod();
+  tod();
   c.globalAlpha = 1;
   c.drawImage(skies[0], 0, 0);
   if (sun > 0) {
@@ -1034,11 +1066,11 @@ function drawSea(c: CanvasRenderingContext2D) {
   const by = horizonY + Math.round((seaY - horizonY) * 0.55);
   const bw = iw + 140;
   const bx = ((((260 - camPx * 0.45) % bw) + bw) % bw) - 70;
-  G.spr("buoy" + (Math.floor(t * 1.5) % 3), bx, by + (Math.sin(t * 2) > 0 ? 1 : 0));
+  G.spr(G.nm("buoy", Math.floor(t * 1.5) % 3), bx, by + (Math.sin(t * 2) > 0 ? 1 : 0));
   // blocco navale
   if (chase.on) {
     const cy = horizonY + Math.round((seaY - horizonY) * 0.32);
-    G.spr("pedalo" + (Math.floor(t * 2) % 2), chase.x, cy + (Math.sin(t * 3) > 0 ? 1 : 0));
+    G.spr(G.nm("pedalo", Math.floor(t * 2) % 2), chase.x, cy + (Math.sin(t * 3) > 0 ? 1 : 0));
     G.spr("patrol", chase.x - 52, cy + 1, false);
     if (Math.floor(t * 4) % 2) {
       c.fillStyle = "#3f8fdc";
@@ -1052,12 +1084,13 @@ function drawGulls(c: CanvasRenderingContext2D) {
   for (const g of gulls) {
     const x = g.x * iw, y = g.y * ih + Math.sin(t * 1.3 + g.ph) * 4;
     const f = Math.floor(t * 7 + g.ph);
-    const n = f % 12 < 8 ? "gull" + (f % 4) : "gull4";
+    const n = f % 12 < 8 ? G.nm("gull", f % 4) : "gull4";
     G.spr(n, x, y, g.v < 0);
   }
 }
 
 // ---------- disegno: mondo ----------
+const CUT_LOOP = [0, 0, 1, 2, 2, 2], OP_IDLE = [0, 1, 0, 1, 0, 1, 2], IN_IDLE = [0, 1, 0, 1, 2];
 function walkerFrame(): string {
   const k = walker.kind;
   const moving = phase === "walk" && waitT <= 0 && state === "play";
@@ -1065,27 +1098,27 @@ function walkerFrame(): string {
   const st = Math.floor(walker.step);
   if (k === "auto") {
     if (falling) return walker.fallT < 0.15 ? "car_fall0" : "car_fall1";
-    return moving ? "car_drive" + (st % 4) : "car_idle";
+    return moving ? G.nm("car_drive", st % 4) : "car_idle";
   }
   const pre = k === "operaio" ? "op" : k === "ingegnere" ? "in" : "sv";
   if (falling) {
     const n = pre === "op" || pre === "in" ? 3 : 2;
-    return `${pre}_fall${Math.min(n - 1, Math.floor(walker.fallT * 7))}`;
+    return G.nm(pre === "op" ? "op_fall" : pre === "in" ? "in_fall" : "sv_fall", Math.min(n - 1, Math.floor(walker.fallT * 7)));
   }
-  if (moving) return `${pre}_walk${st % 6}`;
+  if (moving) return G.nm(pre === "op" ? "op_walk" : pre === "in" ? "in_walk" : "sv_walk", st % 6);
   if (cheerT > 0) {
-    if (pre === "op") return "op_cheer" + (Math.floor(t * 6) % 3);
-    if (pre === "in") return "in_cheer" + (Math.floor(t * 5) % 2);
-    return "sv_selfie" + (Math.floor(t * 4) % 2);
+    if (pre === "op") return G.nm("op_cheer", Math.floor(t * 6) % 3);
+    if (pre === "in") return G.nm("in_cheer", Math.floor(t * 5) % 2);
+    return G.nm("sv_selfie", Math.floor(t * 4) % 2);
   }
   if (phase === "grow" && state === "play") {
-    if (pre === "op") return "op_hold" + (Math.floor(t * 5) % 2);
+    if (pre === "op") return G.nm("op_hold", Math.floor(t * 5) % 2);
     if (pre === "in") return "in_idle2";
-    return "sv_mega" + (Math.floor(t * 4) % 2);
+    return G.nm("sv_mega", Math.floor(t * 4) % 2);
   }
-  if (pre === "op") return "op_idle" + ([0, 1, 0, 1, 0, 1, 2][Math.floor(t * 2) % 7]);
-  if (pre === "in") return "in_idle" + ([0, 1, 0, 1, 2][Math.floor(t * 1.5) % 5]);
-  return "sv_idle" + (Math.floor(t * 1.5) % 2);
+  if (pre === "op") return G.nm("op_idle", OP_IDLE[Math.floor(t * 2) % 7]);
+  if (pre === "in") return G.nm("in_idle", IN_IDLE[Math.floor(t * 1.5) % 5]);
+  return G.nm("sv_idle", Math.floor(t * 1.5) % 2);
 }
 
 function drawPylon(c: CanvasRenderingContext2D, p: Pylon) {
@@ -1118,19 +1151,19 @@ function drawPylon(c: CanvasRenderingContext2D, p: Pylon) {
   c.fillRect(mx, topY - 1, mw, 1);
   // cartello sul fusto
   if (p.deco === "cantiere") {
-    const bw = Math.min(pw - 4, 70), bx = Math.round((x0 + x1) / 2 - bw / 2), by = topY + 10;
-    G.nine("ui_parch", bx, by, bw, 74, 4, 4);
-    G.text("CANTIERE", bx + bw / 2, by + 9, { c: C.red });
-    G.text("FINE", bx + bw / 2, by + 20, { c: C.wood });
-    G.text("LAVORI", bx + bw / 2, by + 30, { c: C.wood });
-    G.text(`${2032 + lap * 7}*`, bx + bw / 2, by + 41, { f: "m", c: C.ink });
-    G.text("*promesso", bx + bw / 2, by + 54, { c: "#8a6a4a" });
-    G.text("nel 2012", bx + bw / 2, by + 64, { c: "#8a6a4a" });
+    const bw = Math.min(pw - 4, 70), bx = Math.round((x0 + x1) / 2 - bw / 2), by = topY + 5;
+    const room = seaY - by - 3, small = room < 64;
+    G.nine("ui_parch", bx, by, bw, small ? 51 : 64, 4, 4);
+    G.text("CANTIERE", bx + bw / 2, by + 8, T0);
+    G.text("FINE", bx + bw / 2, by + 18, T1);
+    G.text("LAVORI", bx + bw / 2, by + 28, T1);
+    G.text(yearStr, bx + bw / 2, by + 40, T2);
+    if (!small) G.text("*dal 2012", bx + bw / 2, by + 52, T3);
   }
   if (p.deco === "messina") {
     const bw = Math.min(pw + 30, 80), bx = Math.round((x0 + x1) / 2 - bw / 2), by = topY + 12;
     G.nine("ui_ribbon", bx, by, bw, 16, 4, 12);
-    G.text("MESSINA", bx + bw / 2, by + 7, { c: C.white, o: "#6b1a14" });
+    G.text("MESSINA", bx + bw / 2, by + 7, T4);
   }
 }
 
@@ -1146,7 +1179,7 @@ function drawPylonFront(c: CanvasRenderingContext2D, p: Pylon) {
   if (p.deco === "cantiere") {
     if (state === "menu") {
       // il ministro inaugura la prima pietra, in loop
-      G.spr("sv_cut" + [0, 0, 1, 2, 2, 2][Math.floor(t * 2.5) % 6], x0 + Math.round(pw * 0.3), topY);
+      G.spr(G.nm("sv_cut", CUT_LOOP[Math.floor(t * 2.5) % 6]), x0 + Math.round(pw * 0.3), topY);
       G.spr(Math.floor(t * 2.5) % 6 >= 3 ? "ribbon_cut" : "ribbon", x0 + Math.round(pw * 0.55), topY + 1);
     } else G.spr("barrier", x0 + Math.round(pw * 0.26), topY);
     G.spr("cone", x0 + 2, topY);
@@ -1156,8 +1189,8 @@ function drawPylonFront(c: CanvasRenderingContext2D, p: Pylon) {
     const svx = x0 + Math.round(pw * 0.42);
     const ct = p.cut < 0 ? -1 : t - p.cut;
     let f = "sv_cut0";
-    if (ct >= 0) f = ct < 0.15 ? "sv_cut1" : ct < 1.2 ? "sv_cut2" : "sv_selfie" + (Math.floor(t * 3) % 2);
-    else if (state === "menu") f = "sv_cut" + [0, 0, 1, 2, 2, 0][Math.floor(t * 2) % 6];
+    if (ct >= 0) f = ct < 0.15 ? "sv_cut1" : ct < 1.2 ? "sv_cut2" : G.nm("sv_selfie", Math.floor(t * 3) % 2);
+    else if (state === "menu") f = G.nm("sv_cut", CUT_LOOP[Math.floor(t * 2) % 6]);
     G.spr(f, svx, topY, false);
     G.spr(ct >= 0 ? "ribbon_cut" : "ribbon", x0 + Math.min(14, Math.round(pw * 0.2)), topY + 1);
   }
@@ -1193,7 +1226,7 @@ function drawFore(c: CanvasRenderingContext2D) {
   // il ministro al Papeete sul fenicottero, tra i piloni
   if (flamingo.on) {
     const fy = seaY + 6 + (Math.sin(t * 2) > 0 ? 1 : 0);
-    G.spr("sb_float" + (Math.floor(t * 1.5) % 2), flamingo.x, fy, flamingo.dir < 0);
+    G.spr(G.nm("sb_float", Math.floor(t * 1.5) % 2), flamingo.x, fy, flamingo.dir < 0);
     if (flamingo.t > 1.5 && flamingo.t < 5) bubble(flamingo.say, flamingo.x + 2, fy - 42);
   }
   // acqua davanti alla base dei piloni: più si scende più è scura
@@ -1211,20 +1244,20 @@ function drawFore(c: CanvasRenderingContext2D) {
   for (const p of pylons) {
     const x0 = sx(p.x), x1 = sx(p.x + p.w);
     if (x0 > iw + 30 || x1 < -30) continue;
-    G.spr("pfoam" + (Math.floor(t * 4 + p.seed) % 3), (x0 + x1) / 2, seaY + 5);
+    G.spr(G.nm("pfoam", Math.floor(t * 4 + p.seed) % 3), (x0 + x1) / 2, seaY + 5);
   }
   // creste delle onde in primo piano
   const ww = G.sw("wave0");
   const off = (((Math.round(camPx * 1.0 + t * 8) % ww) + ww) % ww);
   const wf = Math.floor(t * 4) % 4;
-  for (let x = -off; x < iw + ww; x += ww) G.spr("wave" + ((wf + Math.round(x / ww)) & 3), x + ww / 2, seaY + 9);
+  for (let x = -off; x < iw + ww; x += ww) G.spr(G.nm("wave", (wf + Math.round(x / ww)) & 3), x + ww / 2, seaY + 9);
   // onde più in basso, più scure
   c.globalAlpha = 0.45;
   const off2 = (((Math.round(camPx * 1.3 - t * 5) % ww) + ww) % ww);
-  for (let x = -off2 - ww / 2; x < iw + ww; x += ww) G.spr("wave" + ((wf + 2 + Math.round(x / ww)) & 3), x + ww / 2, seaY + 33);
+  for (let x = -off2 - ww / 2; x < iw + ww; x += ww) G.spr(G.nm("wave", (wf + 2 + Math.round(x / ww)) & 3), x + ww / 2, seaY + 33);
   c.globalAlpha = 0.3;
   const off3 = (((Math.round(camPx * 1.6 + t * 4) % ww) + ww) % ww);
-  for (let x = -off3; x < iw + ww; x += ww) G.spr("wave" + ((wf + 1 + Math.round(x / ww)) & 3), x + ww / 2, seaY + 56);
+  for (let x = -off3; x < iw + ww; x += ww) G.spr(G.nm("wave", (wf + 1 + Math.round(x / ww)) & 3), x + ww / 2, seaY + 56);
   c.globalAlpha = 1;
 }
 
@@ -1239,7 +1272,7 @@ function drawParts(c: CanvasRenderingContext2D, scr: boolean) {
       c.fillRect(Math.round(x), Math.round(y), p.s, p.k === 3 && Math.floor(p.life * 10) % 2 ? 2 : 1 + (p.s > 1 ? 1 : 0));
     } else if (p.k === 1) {
       const f = Math.min(p.frames - 1, Math.floor(p.life * p.fps));
-      G.spr(p.name + f, x, y);
+      G.spr(G.nm(p.name, f), x, y);
     } else if (p.k === 2) {
       // banconota che volteggia
       G.spr("note", x, y, Math.floor(p.life * 8 + p.s) % 2 === 0);
@@ -1253,7 +1286,7 @@ function bubble(s: string, x: number, y: number) {
   let bx = Math.round(x - 4), by = Math.round(y - h);
   bx = clamp(bx, 2, iw - w - 2);
   G.nine("ui_bubble", bx, by, w, h + 4, 5, 6);
-  G.text(s, bx + w / 2, by + 8, { c: C.ink });
+  G.text(s, bx + w / 2, by + 8, T5);
 }
 
 // ---------- HUD ----------
@@ -1262,25 +1295,25 @@ function hudPlay() {
   // miliardi spesi (cartello di legno)
   const bw = 84, bh = 30, bx = Math.max(3, fieldX + 3);
   G.nine("ui_wood", bx, top, bw, bh, 6, 6);
-  G.text("MILIARDI SPESI", bx + bw / 2, top + 9, { c: C.cream, o: "#4a2a14" });
-  G.text(mld(spentShown), bx + bw / 2, top + 20, { c: C.white, o: "#4a2a14", sh: "#3a1e0c" });
+  G.text("MILIARDI SPESI", bx + bw / 2, top + 9, T6);
+  hudStrings();
+  G.text(hSpent, bx + bw / 2, top + 20, T7);
   // punteggio
-  const scW = G.measure(String(score), "m", 2);
+  const scW = G.measure(hScore, "m", 2);
   const scX = Math.max(iw / 2, bx + bw + 8 + scW / 2);
-  G.text(String(score), scX, top + 14 - Math.round(Math.sin(scorePop * Math.PI) * 4), { f: "m", sc: 2, c: scorePop > 0.6 ? C.yellow : C.white, o: C.ink, sh: "#00000088" });
+  G.text(hScore, scX, top + 14 - Math.round(Math.sin(scorePop * Math.PI) * 4), { f: "m", sc: 2, c: scorePop > 0.6 ? C.yellow : C.white, o: C.ink, sh: "#00000088" });
   // mute
   G.spr(A.isMuted() ? "ic_mute" : "ic_sound", muteBox.x + muteBox.w / 2, muteBox.y + muteBox.h / 2);
   // Calabria -> Sicilia
   const pw = Math.min(fieldW - 30, 150), px = Math.round(iw / 2 - pw / 2), py = top + 36;
-  G.text("Calabria", px, py - 1, { c: C.white, o: C.ink, al: "l" });
-  G.text("Sicilia", px + pw, py - 1, { c: C.white, o: C.ink, al: "r" });
+  G.text("Calabria", px, py - 1, T8);
+  G.text("Sicilia", px + pw, py - 1, T9);
   G.nine("ui_bar", px, py + 6, pw, 10, 4, 5);
   const pr = (built % LAP) / LAP;
   const fw = Math.round((pw - 8) * pr);
   if (fw > 2) G.nine("ui_barfill", px + 4, py + 8, fw, 6, 2, 2);
   G.spr("ui_arrow", px + 4 + fw, py + 11);
-  const km = ((LAP - (built % LAP)) * 3.3) / LAP;
-  G.text(`Messina tra ${km.toFixed(1).replace(".", ",")} km${lap ? ` · giro ${lap + 1}` : ""}`, iw / 2, py + 22, { c: C.white, o: C.ink });
+  G.text(hKm, iw / 2, py + 22, T10);
   // ULTIM'ORA
   if (ticker) {
     const by = py + 31, bh2 = 13;
@@ -1293,17 +1326,19 @@ function hudPlay() {
     ctx.beginPath();
     ctx.rect(0, by, iw, bh2);
     ctx.clip();
-    G.text(ticker.text, iw - 30 - Math.round(ticker.t * 34), by + 6, { c: C.ink, al: "l" });
+    G.text(ticker.text, iw - 30 - Math.round(ticker.t * 34), by + 6, T11);
     ctx.restore();
     G.nine("ui_ribbon", -6, by - 3, 64, bh2 + 6, 4, 12);
-    G.text("ULTIM'ORA", 26, by + 6, { c: C.white, o: "#6b1a14" });
+    G.text("ULTIM'ORA", 26, by + 6, T4);
   }
   // aiuto alla prima mossa
-  const midY = Math.round((top + 80 + topY) / 2) - 10;
+  // sopra le scritte "COMBO" che salgono dai piloni (schermi bassi)
+  let midY = Math.min(Math.round((top + 80 + topY) / 2) - 10, topY - Math.round(110 * S) - 44);
+  if (flipT > 0.5) midY = Math.max(midY, ih - midY + 24); // mondo ribaltato: le scritte del pilone scendono, il titolo va sotto
   if (built === 0 && phase === "ready" && !callout) {
     if (Math.sin(t * 5) > -0.3) {
-      G.text(isTouch ? "TIENI PREMUTO" : "TIENI PREMUTO SPAZIO", iw / 2, midY, { f: "m", c: C.yellow, o: C.ink, sh: "#00000080" });
-      G.text("lascia quando basta", iw / 2, midY + 14, { c: C.white, o: C.ink });
+      G.text(isTouch ? "TIENI PREMUTO" : "TIENI PREMUTO SPAZIO", iw / 2, midY, T12);
+      G.text("lascia quando basta", iw / 2, midY + 14, T10);
     }
   }
   if (callout) {
@@ -1312,11 +1347,24 @@ function hudPlay() {
     const fits = G.measure(callout.text, "m", 2) <= iw - 8;
     if (k < 1.7 || Math.floor(k * 12) % 2) {
       G.text(callout.text, iw / 2, midY - 4 - (k < 0.2 ? Math.round((0.2 - k) * 40) : 0), { f: "m", sc: fits ? sc : 1, c: C.yellow, o: C.ink, sh: "#00000088" });
-      G.text(callout.sub, iw / 2, midY + 16, { c: C.white, o: C.ink });
+      G.text(callout.sub, iw / 2, midY + 16, T10);
     }
   }
 }
 const mld = (v: number) => `€ ${v.toFixed(2).replace(".", ",")} mld`;
+// stringhe dell'HUD rifatte solo quando cambia il numero
+let hSpentK = -1, hSpent = "", hScoreK = -1, hScore = "", hKmK = -1, hKm = "";
+function hudStrings() {
+  const k = Math.round(spentShown * 100);
+  if (k !== hSpentK) (hSpentK = k), (hSpent = mld(k / 100));
+  if (score !== hScoreK) (hScoreK = score), (hScore = String(score));
+  const b = (built % LAP) + lap * 1000;
+  if (b !== hKmK) {
+    hKmK = b;
+    const km = ((LAP - (built % LAP)) * 3.3) / LAP;
+    hKm = `Messina tra ${km.toFixed(1).replace(".", ",")} km${lap ? ` · giro ${lap + 1}` : ""}`;
+  }
+}
 
 function drawFloats() {
   for (const f of floats) {
@@ -1349,8 +1397,8 @@ function drawCameo() {
   let f = "";
   if (cameo.who === "selfie") f = k < 0.5 ? "sv_selfie0" : k < 0.9 ? "sv_selfie2" : "sv_selfie1";
   else if (cameo.who === "bino") f = k < 1 ? "sv_bino0" : "sv_bino1";
-  else if (cameo.who === "gen") f = "gen_book" + (Math.floor(k * 4) % 2);
-  else f = "gen_salute" + (k < 0.5 ? 0 : 1);
+  else if (cameo.who === "gen") f = G.nm("gen_book", Math.floor(k * 4) % 2);
+  else f = G.nm("gen_salute", k < 0.5 ? 0 : 1);
   G.spr(f, x, y, cameo.side > 0);
   if (rise >= 1) {
     const w = G.measure(cameo.say, "s") + 10;
@@ -1363,7 +1411,7 @@ function panelBoard(y: number, w: number): number {
   const x = Math.round((iw - w) / 2), rowH = 12;
   if (!lb || !lb.rows.length) {
     G.nine("ui_parch", x, y, w, 22, 4, 4);
-    G.text(lbLoaded ? (lb ? "Nessuno ha ancora costruito niente." : "Classifica non raggiungibile") : "Classifica…", iw / 2, y + 11, { c: C.wood });
+    G.text(lbLoaded ? (lb ? "Nessuno ha ancora costruito niente." : "Classifica non raggiungibile") : "Classifica…", iw / 2, y + 11, T1);
     return y + 22;
   }
   const rows: Row[] = lb.rows.slice(0, 5);
@@ -1383,9 +1431,9 @@ function panelBoard(y: number, w: number): number {
     let name = displayName(r);
     const maxN = w - 60;
     while (name.length > 1 && G.measure(name) > maxN) name = name.slice(0, -2) + "…";
-    const nw = G.text(name, x + 26, cy, { c: C.ink, al: "l" });
-    if (r.me) G.text("TU", x + 30 + nw, cy, { c: C.red, al: "l" });
-    G.text(String(r.score), x + w - 7, cy, { c: C.ink, al: "r" });
+    const nw = G.text(name, x + 26, cy, T11);
+    if (r.me) G.text("TU", x + 30 + nw, cy, T13);
+    G.text(String(r.score), x + w - 7, cy, T14);
   });
   return y + h;
 }
@@ -1395,21 +1443,21 @@ function hudMenu() {
   const bob = Math.sin(t * 2) > 0 ? 1 : 0;
   const tw = Math.min(iw - 12, 176);
   G.nine("ui_wood", iw / 2 - tw / 2, top, tw, 54, 6, 6);
-  G.text("PONTE SULLO", iw / 2, top + 13 + bob, { f: "m", c: C.cream, o: "#4a2a14", sh: "#3a1e0c" });
+  G.text("PONTE SULLO", iw / 2, top + 13 + bob, T15);
   const sc = G.measure("STRETTO", "m", 2) < tw - 12 ? 2 : 1;
   G.text("STRETTO", iw / 2, top + 35 + bob, { f: "m", sc, c: C.yellow, o: "#4a2a14", sh: "#3a1e0c" });
-  G.text("un pilone alla volta, dal 1969", iw / 2, top + 64, { c: C.white, o: C.ink });
-  G.text(`record: ${best} piloni`, iw / 2, top + 76, { c: C.yellow, o: C.ink });
+  G.text("un pilone alla volta, dal 1969", iw / 2, top + 64, T10);
+  G.text(`record: ${best} piloni`, iw / 2, top + 76, T16);
   const w = Math.min(fieldW - 16, 210);
   const yb = panelBoard(top + 86, w);
   // pulsante
   const by = Math.min(yb + 8, topY - 110), bw2 = Math.min(iw - 30, 170);
   const pressedLook = Math.floor(t * 2) % 2 === 0;
   G.nine(pressedLook ? "ui_btn_g" : "ui_btn_g2", iw / 2 - bw2 / 2, by + (pressedLook ? 0 : 1), bw2, 26, 6, 6);
-  G.text("TOCCA E POSA", iw / 2, by + 8 + (pressedLook ? 0 : 1), { c: C.white, o: "#1e4a14" });
-  G.text("LA PRIMA PIETRA", iw / 2, by + 18 + (pressedLook ? 0 : 1), { c: C.white, o: "#1e4a14" });
-  G.text(isTouch ? "tieni premuto: la trave cresce" : "tieni premuto SPAZIO: la trave cresce", iw / 2, by + 36, { c: C.white, o: C.ink });
-  G.text(isTouch ? "lascia: cade sul pilone dopo" : "lascia: cade sul pilone dopo · M audio", iw / 2, by + 47, { c: C.white, o: C.ink });
+  G.text("TOCCA E POSA", iw / 2, by + 8 + (pressedLook ? 0 : 1), T17);
+  G.text("LA PRIMA PIETRA", iw / 2, by + 18 + (pressedLook ? 0 : 1), T17);
+  G.text(isTouch ? "tieni premuto: la trave cresce" : "tieni premuto SPAZIO: la trave cresce", iw / 2, by + 36, T10);
+  G.text(isTouch ? "lascia: cade sul pilone dopo" : "lascia: cade sul pilone dopo · M audio", iw / 2, by + 47, T10);
 }
 
 const DEAD_IN = 1.1; // prima si vede lo splash, poi il verdetto
@@ -1426,7 +1474,7 @@ function hudDead() {
   G.text(goMsg[0], iw / 2, top + 12 - drop, { f: "m", sc: fits ? 2 : 1, c: C.yellow, o: C.ink, sh: "#000000" });
   let y = top + 30;
   for (const l of goSub) {
-    G.text(l, iw / 2, y, { c: C.white, o: C.ink });
+    G.text(l, iw / 2, y, T10);
     y += 11;
   }
   // il tweet del ministro
@@ -1434,26 +1482,31 @@ function hudDead() {
     const cw = Math.min(iw - 12, 280), cx = Math.round(iw / 2 - cw / 2), ch = 26 + tweetLines.length * 11 + 14;
     y += 3;
     G.nine("ui_card", cx, y, cw, ch, 5, 5);
-    G.sprPart("sv_idle0", 0, 0, G.sw("sv_idle0"), 13, cx + 6, y + 5);
-    G.text("Salveenee", cx + 30, y + 10, { c: C.ink, al: "l" });
+    // avatar: la testa ritagliata dentro un tondino
+    G.ctx.fillStyle = "#cfe3f2";
+    G.ctx.fillRect(cx + 6, y + 5, 21, 18);
+    G.sprPart("sv_idle0", 3, 0, 21, 18, cx + 6, y + 5);
+    G.ctx.fillStyle = C.ink;
+    G.ctx.fillRect(cx + 6, y + 23, 21, 1);
+    G.text("Salveenee", cx + 30, y + 10, T11);
     const nw = G.measure("Salveenee");
     G.spr("ic_check", cx + 34 + nw + 4, y + 10);
-    G.text("@salveenee_official · ora", cx + 30, y + 20, { c: "#7a8592", al: "l" });
+    G.text("@salveenee_official · ora", cx + 30, y + 20, T18);
     let ty = y + 31;
     for (const l of tweetLines) {
-      G.text(l, cx + 7, ty, { c: C.ink, al: "l" });
+      G.text(l, cx + 7, ty, T11);
       ty += 11;
     }
     G.spr("ic_heart", cx + 11, ty + 2);
-    G.text(likes, cx + 18, ty + 2, { c: C.red, al: "l" });
-    G.text(`${(score * 37 + 412) % 9000} condivisioni`, cx + cw - 7, ty + 2, { c: "#7a8592", al: "r" });
+    G.text(likes, cx + 18, ty + 2, T13);
+    G.text(`${(score * 37 + 412) % 9000} condivisioni`, cx + cw - 7, ty + 2, T19);
     y += ch + 4;
   }
-  G.text(String(score), iw / 2, y + 14, { f: "m", sc: 2, c: C.white, o: C.ink, sh: "#000000" });
+  G.text(String(score), iw / 2, y + 14, T20);
   y += 32;
   G.text(newBest ? "piloni · NUOVO RECORD!" : `piloni · record ${best}`, iw / 2, y, { c: newBest ? C.yellow : C.white, o: C.ink });
   y += 11;
-  G.text(`Spesi ${mld(spent)} · combo max x${maxCombo}`, iw / 2, y, { c: "#c8d4e4", o: C.ink });
+  G.text(`Spesi ${mld(spent)} · combo max x${maxCombo}`, iw / 2, y, T21);
   y += 8;
   const bottom = (nickForm.hidden ? ih - safeB : nickTop) - 30;
   if (y + 30 < bottom) y = panelBoard(y, Math.min(fieldW - 16, 210)) + 4;
@@ -1461,13 +1514,13 @@ function hudDead() {
     const bw2 = 120, by = Math.min(y + 2, bottom + 2);
     const pl = Math.floor(t * 2) % 2 === 0;
     G.nine(pl ? "ui_btn_o" : "ui_btn_o2", iw / 2 - bw2 / 2, by + (pl ? 0 : 1), bw2, 20, 6, 6);
-    G.text(isTouch ? "RIPROVA" : "SPAZIO: RIPROVA", iw / 2, by + 9 + (pl ? 0 : 1), { c: C.white, o: "#6b2a0a" });
+    G.text(isTouch ? "RIPROVA" : "SPAZIO: RIPROVA", iw / 2, by + 9 + (pl ? 0 : 1), T22);
   }
 }
 
 // ---------- frame ----------
 function draw() {
-  camPx = Math.round(camX * S);
+  camPx = Math.round((camX - menuOff) * S);
   const c = lctx;
   G.target(c);
   c.globalCompositeOperation = "source-over";
@@ -1479,7 +1532,7 @@ function draw() {
   drawParts(c, false);
   drawFore(c);
   // luce del giorno: tramonto e notte tingono tutto il layer
-  const { sun, night } = tod();
+  tod();
   if (sun > 0 || night > 0) {
     c.globalCompositeOperation = "source-atop";
     if (sun > 0) {
