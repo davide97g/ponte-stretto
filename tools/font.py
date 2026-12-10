@@ -5,18 +5,27 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-TTF = ROOT / "tools/fonts/Jersey10-Regular.ttf"
+FONTS = ROOT / "tools/fonts"
 CHARS = "".join(chr(c) for c in range(32, 127)) + "àèéìòùÀÈÉÌÒÙ€°·…«»’‘“”×çª"
-SIZES = {"s": 16, "m": 20}
+# "s" (body text) at 18 px: at 16 it was too small to read on phones and desktops (Davide, 2026-12-10)
+SIZES = {"s": ("Jersey10-Regular.ttf", 18), "m": ("Jersey10-Regular.ttf", 20)}
+# Optional per-size glyph borrowing from another font, moved onto the same baseline.
+BORROW = {}
 PAD = 2  # room for the 1 px outline + shadow baked at runtime
 
 out = {}
 cells = []
-for key, size in SIZES.items():
-    ft = ImageFont.truetype(str(TTF), size)
-    asc, desc = ft.getmetrics()
+for key, (ttf, size) in SIZES.items():
+    base = ImageFont.truetype(str(FONTS / ttf), size)
+    asc, desc = base.getmetrics()
+    alt = None
+    if key in BORROW:
+        bt, bs, bchars = BORROW[key]
+        alt = ImageFont.truetype(str(FONTS / bt), bs)
+        shift = asc - alt.getmetrics()[0]  # same baseline
     glyphs = {}
     for ch in CHARS:
+        ft, dy = (alt, shift) if alt and ch in bchars else (base, 0)
         adv = round(ft.getlength(ch))
         bbox = ft.getbbox(ch)  # relative to the text origin (top of ascent)
         w = max(1, bbox[2] - bbox[0]) if ch != " " else 1
@@ -26,7 +35,7 @@ for key, size in SIZES.items():
         d.fontmode = "1"
         if ch != " ":
             d.text((-bbox[0], -bbox[1]), ch, font=ft, fill=255)
-        glyphs[ch] = {"adv": adv, "ox": bbox[0] if ch != " " else 0, "oy": bbox[1] if ch != " " else 0, "im": im}
+        glyphs[ch] = {"adv": adv, "ox": bbox[0] if ch != " " else 0, "oy": (bbox[1] + dy) if ch != " " else 0, "im": im}
     out[key] = {"asc": asc, "desc": desc, "lh": asc + desc, "glyphs": glyphs}
     cells += [(key, ch) for ch in CHARS]
 

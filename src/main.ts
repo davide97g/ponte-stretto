@@ -1447,7 +1447,7 @@ function hudMenu() {
   const sc = G.measure("STRETTO", "m", 2) < tw - 12 ? 2 : 1;
   G.text("STRETTO", iw / 2, top + 35 + bob, { f: "m", sc, c: C.yellow, o: "#4a2a14", sh: "#3a1e0c" });
   G.text("un pilone alla volta, dal 1969", iw / 2, top + 64, T10);
-  G.text(`record: ${best} piloni`, iw / 2, top + 76, T16);
+  G.text(`record: ${best} punti`, iw / 2, top + 76, T16);
   const w = Math.min(fieldW - 16, 210);
   const yb = panelBoard(top + 86, w);
   // pulsante
@@ -1457,7 +1457,7 @@ function hudMenu() {
   G.text("TOCCA E POSA", iw / 2, by + 8 + (pressedLook ? 0 : 1), T17);
   G.text("LA PRIMA PIETRA", iw / 2, by + 18 + (pressedLook ? 0 : 1), T17);
   G.text(isTouch ? "tieni premuto: la trave cresce" : "tieni premuto SPAZIO: la trave cresce", iw / 2, by + 36, T10);
-  G.text(isTouch ? "lascia: cade sul pilone dopo" : "lascia: cade sul pilone dopo · M audio", iw / 2, by + 47, T10);
+  G.text(isTouch ? "lascia: cade sul pilone dopo" : "lascia: cade sul pilone dopo · M audio", iw / 2, by + 49, T10);
 }
 
 const DEAD_IN = 1.1; // prima si vede lo splash, poi il verdetto
@@ -1475,11 +1475,11 @@ function hudDead() {
   let y = top + 30;
   for (const l of goSub) {
     G.text(l, iw / 2, y, T10);
-    y += 11;
+    y += 13;
   }
   // il tweet del ministro
   if (dT > 0.45) {
-    const cw = Math.min(iw - 12, 280), cx = Math.round(iw / 2 - cw / 2), ch = 26 + tweetLines.length * 11 + 14;
+    const cw = Math.min(iw - 12, 280), cx = Math.round(iw / 2 - cw / 2), ch = 28 + tweetLines.length * 13 + 14;
     y += 3;
     G.nine("ui_card", cx, y, cw, ch, 5, 5);
     // avatar: la testa ritagliata dentro un tondino
@@ -1491,11 +1491,11 @@ function hudDead() {
     G.text("Salveenee", cx + 30, y + 10, T11);
     const nw = G.measure("Salveenee");
     G.spr("ic_check", cx + 34 + nw + 4, y + 10);
-    G.text("@salveenee_official · ora", cx + 30, y + 20, T18);
-    let ty = y + 31;
+    G.text("@salveenee_official · ora", cx + 30, y + 21, T18);
+    let ty = y + 33;
     for (const l of tweetLines) {
       G.text(l, cx + 7, ty, T11);
-      ty += 11;
+      ty += 13;
     }
     G.spr("ic_heart", cx + 11, ty + 2);
     G.text(likes, cx + 18, ty + 2, T13);
@@ -1504,10 +1504,10 @@ function hudDead() {
   }
   G.text(String(score), iw / 2, y + 14, T20);
   y += 32;
-  G.text(newBest ? "piloni · NUOVO RECORD!" : `piloni · record ${best}`, iw / 2, y, { c: newBest ? C.yellow : C.white, o: C.ink });
-  y += 11;
+  G.text(newBest ? "punti · NUOVO RECORD!" : `punti · record ${best}`, iw / 2, y, { c: newBest ? C.yellow : C.white, o: C.ink });
+  y += 13;
   G.text(`Spesi ${mld(spent)} · combo max x${maxCombo}`, iw / 2, y, T21);
-  y += 8;
+  y += 10;
   const bottom = (nickForm.hidden ? ih - safeB : nickTop) - 30;
   if (y + 30 < bottom) y = panelBoard(y, Math.min(fieldW - 16, 210)) + 4;
   if (dT > 0.6) {

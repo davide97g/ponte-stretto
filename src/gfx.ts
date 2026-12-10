@@ -22,13 +22,13 @@ export function target(c: CanvasRenderingContext2D) {
 }
 export let iw = 200, ih = 400, K = 1, DPR = 1;
 
-/** Integer scale so that the game is ~225 px wide on a phone and ~470 px tall on a desktop. */
+/** Integer scale so that the game is ~225 px wide on a phone and ~430 px tall on a desktop. */
 export function resize() {
   DPR = Math.min(3, devicePixelRatio || 1);
   const dw = Math.round(cv.clientWidth * DPR), dh = Math.round(cv.clientHeight * DPR);
   cv.width = dw;
   cv.height = dh;
-  K = Math.max(1, Math.round(Math.min(dw / 225, dh / 470)));
+  K = Math.max(1, Math.round(Math.min(dw / 225, dh / 430)));
   iw = Math.ceil(dw / K);
   ih = Math.ceil(dh / K);
   buf.width = iw;
@@ -164,7 +164,7 @@ export function measure(s: string, f: "s" | "m" = "s", sc = 1) {
   for (let i = 0; i < s.length; i++) w += (g[s[i]] ?? g["?"])[6];
   return w * sc;
 }
-export const lineH = (f: "s" | "m" = "s", sc = 1) => (f === "s" ? 12 : 15) * sc;
+export const lineH = (f: "s" | "m" = "s", sc = 1) => (f === "s" ? 13 : 15) * sc;
 /** Text with its vertical middle at y. */
 export function text(s: string, x: number, y: number, st: TextStyle = {}) {
   const f = st.f ?? "s", sc = st.sc ?? 1;
