@@ -41,10 +41,12 @@ async function start(p, skip = 0) {
 {
   const p = await page(315, 250, false, 2);
   await start(p, 3);
+  await p.evaluate(() => window.__ponteClean());
   await span(p);
   await span(p);
   await p.waitForTimeout(450); // inaugurazione del pilone n. 5 in corso
   await p.evaluate(() => {
+    window.__ponteClean();
     const d = document.createElement("div");
     d.innerHTML = "PONTE SULLO <span style='color:#ffd23a'>STRETTO</span>";
     d.style.cssText =

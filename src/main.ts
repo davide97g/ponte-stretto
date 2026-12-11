@@ -1626,6 +1626,13 @@ if (Q.has("test")) {
     }
     nextN = pylons[pylons.length - 1].n + 1;
   };
+  // solo per la copertina: niente ULTIM'ORA, icona audio e comparse
+  (window as unknown as { __ponteClean: () => void }).__ponteClean = () => {
+    ticker = null;
+    cameo = null;
+    cameoCool = 999;
+    muteBox = { x: -99, y: -99, w: 0, h: 0 };
+  };
 }
 
 addEventListener("resize", () => {
