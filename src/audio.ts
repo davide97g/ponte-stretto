@@ -1,5 +1,5 @@
-// Effetti: suoni veri (Mixkit + libreria approvata, sfx-src/build.py -> public/sfx). Sintetizzati solo la musica
-// (tarantella 6/8, la minore), la campata che cresce e le note intonate dei perfetti.
+// Effetti: suoni veri (Mixkit + libreria approvata, sfx-src/build.py -> public/sfx), musica: il tema fatto con Suno.
+// Sintetizzati solo la campata che cresce, il jingle di partenza e le note intonate dei perfetti.
 // L'AudioContext nasce e riprende dentro il gesto (iOS), con un buffer muto al primo tocco.
 
 let ac: AudioContext | null = null;
@@ -37,7 +37,7 @@ export function unlock() {
   if (ac.state !== "running") void ac.resume().catch(() => {});
 }
 
-// in background l'audio si ferma (iPhone: niente tarantella dalla tasca); riparte al primo tocco
+// in background l'audio si ferma (iPhone: niente musica dalla tasca); riparte al primo tocco
 document.addEventListener("visibilitychange", () => {
   if (ac && document.hidden) void ac.suspend().catch(() => {});
 });
@@ -45,7 +45,7 @@ document.addEventListener("visibilitychange", () => {
 // ---------- campioni ----------
 const NAMES = [
   "thud1", "thud2", "tick", "pop", "sparkle", "step1", "step2", "honk", "fall", "splash", "shutter", "snip",
-  "applause", "fanfare", "boom1", "boom2", "flip", "gameover", "click", "amb-sea",
+  "applause", "fanfare", "boom1", "boom2", "flip", "gameover", "click", "amb-sea", "tema",
 ] as const;
 type Name = (typeof NAMES)[number];
 const bufs = new Map<Name, AudioBuffer>();
@@ -61,6 +61,7 @@ function decodeAll() {
         if (!b) return;
         bufs.set(n, b);
         if (n === "amb-sea") ambStart();
+        if (n === "tema") temaStart();
       })
       .catch(() => {});
   }
@@ -197,42 +198,48 @@ export const sfxStart = () => {
 };
 export const sfxTap = () => play("click", 0.6);
 
-// ---------- musica: tarantella originale ----------
-// 24 crome = 4 battute di 6/8. La - Mi - La - Fa/Mi.
-const MEL = [69, 72, 76, 81, 76, 72, 68, 71, 76, 80, 76, 71, 69, 72, 76, 81, 84, 83, 81, 79, 77, 76, 74, 71];
-const MEL2 = [81, 0, 79, 77, 76, 0, 80, 0, 77, 76, 74, 0, 81, 0, 84, 83, 81, 0, 77, 76, 74, 72, 71, 68];
-const BASS = [45, 52, 40, 47, 45, 52, 41, 40];
-const STEP = 0.135;
-let nextT = 0, step = 0, playing = false;
-
+// ---------- musica: il tema (Suno, public/sfx/tema.mp3) ----------
+// Prima volta da 0 (intro), poi in loop tra TEMA_LOOP (64 battute, la giuntura è già sfumata nel file: build.py).
+// Resta sotto gli effetti: parte bassa e sale coi piloni costruiti (musicProgress), fino a ~-22 LUFS.
+// O il tema o la colonna sonora dell'easter egg, mai insieme.
+const TEMA_LOOP = [24.65, 80.6975];
+const TEMA_LO = 0.4, TEMA_HI = 1.0; // guadagno sul bus della musica (0,5 in partita)
+let playing = false, tema: AudioBufferSourceNode | null = null, temaG: GainNode | null = null, temaK = 0;
+const temaLvl = () => TEMA_LO + (TEMA_HI - TEMA_LO) * temaK;
+function temaStart() {
+  const b = bufs.get("tema");
+  if (!ac || !music || !b || tema || !playing) return;
+  temaG = ac.createGain();
+  temaG.gain.setValueAtTime(0.0001, ac.currentTime);
+  temaG.gain.exponentialRampToValueAtTime(temaLvl(), ac.currentTime + 0.8);
+  tema = ac.createBufferSource();
+  tema.buffer = b;
+  tema.loop = true;
+  tema.loopStart = TEMA_LOOP[0];
+  tema.loopEnd = TEMA_LOOP[1];
+  tema.connect(temaG).connect(music);
+  tema.start();
+}
 export function musicStart() {
   if (!ac || playing) return;
   playing = true;
-  nextT = ac.currentTime + 0.08;
-  step = 0;
+  temaStart(); // se non è ancora decodificato parte appena lo è (decodeAll)
 }
 export function musicStop() {
   playing = false;
-}
-// chiamata a ogni frame: programma le note dei prossimi 200 ms
-export function musicTick() {
-  if (!ac || !music || !playing || ac.state !== "running") return;
-  if (nextT < ac.currentTime - 0.3) nextT = ac.currentTime + 0.05;
-  while (nextT < ac.currentTime + 0.2) {
-    const i = step % 24, phrase = Math.floor(step / 24) % 2;
-    const n = phrase ? MEL2[i] : MEL[i];
-    if (n) {
-      tone(midi(n), nextT, 0.16, "triangle", 0.07, 0, music);
-      tone(midi(n + 12), nextT, 0.06, "square", 0.012, 0, music);
-    }
-    if (i % 3 === 0) {
-      tone(midi(BASS[i / 3]), nextT, 0.3, "triangle", 0.12, 0, music);
-      noise(nextT, 0.04, i % 6 === 0 ? 0.05 : 0.03, "highpass", 5000, 5000, music);
-    } else noise(nextT, 0.02, 0.012, "highpass", 8000, 8000, music);
-    nextT += STEP;
-    step++;
+  if (tema && temaG && ac) {
+    temaG.gain.setTargetAtTime(0.0001, ac.currentTime, 0.2);
+    tema.stop(ac.currentTime + 1);
   }
+  tema = null;
+  temaG = null;
 }
+/** 0 = inizio partita (bassa), 1 = volume pieno. */
+export function musicProgress(k: number) {
+  temaK = Math.max(0, Math.min(1, k));
+  if (temaG && ac) temaG.gain.setTargetAtTime(temaLvl(), ac.currentTime, 1.5);
+}
+export function musicTick() {}
 
 // ---------- satira: forbici, selfie, fanfara, fuochi, ribaltone ----------
 export const sfxSnip = () => {
@@ -245,8 +252,8 @@ export const sfxBoom = () => play(["boom1", "boom2"], 0.45, 1, 0.1);
 export const sfxFlip = () => play("flip", 0.75, 1, 0.03);
 
 // ---------- easter egg: la colonna sonora sbloccata (lo-fi, public/sfx/ost.mp3, un giro del brano in loop) ----------
-// Si scarica solo quando serve (la partita si avvicina al traguardo), suona sul bus della musica al posto della
-// tarantella: musicLevel la abbassa a fine partita come l'altra.
+// Si scarica solo quando serve (la partita si avvicina al traguardo), suona sul bus della musica al posto del
+// tema: musicLevel la abbassa a fine partita come l'altra.
 let ostRaw: Promise<ArrayBuffer | null> | null = null;
 let ostBuf: AudioBuffer | null = null;
 let ostSrc: AudioBufferSourceNode | null = null;
@@ -271,12 +278,12 @@ export const ostPlaying = () => ostWant;
 export async function ostPlay() {
   if (!ac || !music || ostWant) return;
   ostWant = true;
-  playing = false; // via la tarantella
+  musicStop(); // o il tema o questa
   const b = await ostLoad();
   if (!b || !ac || !music || !ostWant || ostSrc) return;
   ostG = ac.createGain();
   ostG.gain.setValueAtTime(0.0001, ac.currentTime);
-  ostG.gain.exponentialRampToValueAtTime(1.6, ac.currentTime + 1.2);
+  ostG.gain.exponentialRampToValueAtTime(1.0, ac.currentTime + 1.2); // ~-22 LUFS: sotto gli effetti
   ostSrc = ac.createBufferSource();
   ostSrc.buffer = b;
   ostSrc.loop = true;
@@ -290,7 +297,7 @@ export async function ostPlay() {
   ostSrc.connect(ostG).connect(music);
   ostSrc.start(0, ostSrc.loopStart);
 }
-/** Toglie la colonna sonora; `back` rimette la tarantella. */
+/** Toglie la colonna sonora; `back` rimette il tema. */
 export function ostStop(back = true) {
   ostWant = false;
   if (ostSrc && ostG && ac) {

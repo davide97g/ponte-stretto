@@ -120,11 +120,18 @@ cut("click", 2568, 0.0, 0.2, fo=0.06)
 # ambiente: mare e gabbiani in loop
 cut("amb-sea", 1185, 2.0, 14.0, loop=1.5, peak=-3)
 
+def lufs_gain(path, ch, rate, target=-16.0):
+    """Guadagno fisso (dB) per portare il file a `target` LUFS: niente compressione dinamica, il loop resta pari."""
+    out = subprocess.run(["ffmpeg", "-v", "info", "-f", "f32le", "-ar", str(rate), "-ac", str(ch), "-i", path,
+                          "-af", "ebur128=framelog=quiet", "-f", "null", "-"], capture_output=True, text=True).stderr
+    i = float(out.split("Integrated loudness:")[1].split("I:")[1].split("LUFS")[0])
+    return target - i
+
 # ---------- easter egg: colonna sonora (oltre 20 punti) ----------
 # "2 hours of Salvini che elenca cose lo-fi" (YouTube mNyethAqJzk, Lo-Fi Goliardica; musica di LAKEY INSPIRED).
 # Il video è un mix di ~32,5 min ripetuto tre volte; il beat torna ogni 20,5715 s. Si tiene un giro di 6 beat
 # (123,43 s) da "Non mi piace San Giovanni" a "viva la libertà e la democrazia": la fine cade nella pausa di sola
-# musica e sfuma nell'inizio per 1,5 s, a tempo. Mono 96k, loudnorm -16 LUFS.
+# musica e sfuma nell'inizio per 1,5 s, a tempo. Mono 96k, -16 LUFS con guadagno fisso.
 def ost():
     A, L, X = 302.4, 6 * 20.5715, 1.5
     raw = os.path.join(RAW, "ost-src.wav")
@@ -144,9 +151,37 @@ def ost():
     tmp = os.path.join(OUT, ".ost.f32")
     body.astype(np.float32).tofile(tmp)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", tmp,
-                    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", str(SR), "-codec:a", "libmp3lame", "-b:a", "96k",
+                    "-af", f"volume={lufs_gain(tmp, 1, SR):.2f}dB,alimiter=limit=0.89:level=false", "-ar", str(SR), "-codec:a", "libmp3lame", "-b:a", "96k",
                     os.path.join(OUT, "ost.mp3")], check=True)
     os.remove(tmp)
     print(f"ost            {len(body)/SR:5.2f}s  <- YouTube mNyethAqJzk {A}s")
 
+# ---------- tema del gioco (Suno, generato da Davide) ----------
+# Il brano dura 95 s; si suona da 0 (intro) e poi in loop tra A e B: 64 battute (68,4 bpm), da capo frase a capo frase,
+# trovate per somiglianza spettrale. B si raggiunge già sfumato dentro ciò che precede A (0,6 s), così il salto non
+# si sente. A e B vanno anche in src/audio.ts (TEMA_LOOP). Stereo 128k, -16 LUFS con guadagno fisso.
+TEMA_A, TEMA_B, TEMA_X = 24.65, 80.6975, 0.6
+def tema():
+    src = os.path.join(RAW, "tema-suno.mp3")
+    if not os.path.exists(src):
+        src = os.path.expanduser("~/Downloads/Ponte sullo Stretto.mp3")
+    R = 48000
+    x = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-ac", "2", "-ar", str(R), "-f", "f32le", "-"],
+                       capture_output=True, check=True).stdout
+    x = np.frombuffer(x, dtype=np.float32).reshape(-1, 2).copy()
+    a, b, c = int(TEMA_A * R), int(TEMA_B * R), int(TEMA_X * R)
+    y = x[:b].copy()
+    w = np.linspace(0, 1, c)[:, None]
+    y[b - c:b] = x[b - c:b] * np.sqrt(1 - w) + x[a - c:a] * np.sqrt(w)
+    # coda dopo B = quello che viene dopo A: i decoder mp3 spostano tutto di qualche ms, loopEnd resta dentro il file
+    y = np.concatenate([y, x[a:a + int(0.25 * R)]])
+    tmp = os.path.join(OUT, ".tema.f32")
+    y.astype(np.float32).tofile(tmp)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(R), "-ac", "2", "-i", tmp,
+                    "-af", f"volume={lufs_gain(tmp, 2, R):.2f}dB,alimiter=limit=0.89:level=false", "-ar", str(R), "-codec:a", "libmp3lame", "-b:a", "128k",
+                    os.path.join(OUT, "tema.mp3")], check=True)
+    os.remove(tmp)
+    print(f"tema           {len(y)/R:5.2f}s  loop {TEMA_A}-{TEMA_B}")
+
 ost()
+tema()

@@ -372,6 +372,7 @@ function newGame() {
   callout = { text: "PRIMA PIETRA", sub: "(di nuovo)", life: 0 };
   news("Posata la prima pietra del Ponte (di nuovo). Salveenee la bacia col rosario");
   A.sfxStart();
+  A.musicProgress(0);
   A.musicStart();
   A.musicLevel(0.5);
   showNick(false);
@@ -577,7 +578,7 @@ muteBtn.addEventListener("pointerdown", (e) => {
 
 // ---------- easter egg: oltre OST_AT punti si sblocca la colonna sonora ----------
 // "Salvini che elenca cose" in lo-fi (canale YouTube Lo-Fi Goliardica): un banner in fondo allo schermo, la
-// tarantella lascia il posto al brano, e accanto al volume compare la nota per toglierlo (scelta ricordata).
+// il tema lascia il posto al brano, e accanto al volume compare la nota per toglierlo (scelta ricordata).
 const OST_AT = 20;
 const OST_SHOW = 5.5; // secondi del banner
 let ostRun = false, ostBanner = -1;
@@ -884,6 +885,7 @@ function arrived() {
   span = null;
   cur++;
   built++;
+  A.musicProgress(built / LAP); // il tema sale fino a Messina
   const bonus = perfect ? Math.min(combo, 5) : 0;
   score += 1 + bonus;
   scorePop = 1;

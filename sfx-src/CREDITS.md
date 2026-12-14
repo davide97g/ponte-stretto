@@ -2,8 +2,8 @@
 
 Tutti in `public/sfx/`, mono mp3, tagliati e normalizzati da `sfx-src/build.py` (`uv run sfx-src/build.py`: riscarica
 le sorgenti in `sfx-src/raw/` se mancano). I colpi brevi sono a pari energia (finestra di 50 ms a -14 dBFS), il loop
-del mare a -3 dBFS con la coda sfumata nell'inizio. Musica (tarantella), campata che cresce e note dei perfetti sono
-sintetizzate in `src/audio.ts`.
+del mare a -3 dBFS con la coda sfumata nell'inizio. Campata che cresce, jingle di partenza e note dei perfetti sono
+sintetizzati in `src/audio.ts`.
 
 - **Mixkit** (https://mixkit.co/license/#sfxFree): uso commerciale libero, senza attribuzione. Numero = id Mixkit
   (`assets.mixkit.co/active_storage/sfx/<id>`): thud 2933, 2934 · tick/click 2568 · pop 2358 · sparkle 871 ·
@@ -14,3 +14,6 @@ sintetizzate in `src/audio.ts`.
 - **Colonna sonora dell'easter egg** (`ost.mp3`, oltre 20 punti): un giro di 123 s da "2 hours of Salvini che elenca
   cose lo-fi" (YouTube `mNyethAqJzk`, canale Lo-Fi Goliardica, musica di LAKEY INSPIRED), tagliato da `ost()` in
   `build.py`. Nessuna licenza esplicita: scelta di Davide.
+- **Tema del gioco** (`tema.mp3`): brano generato da Davide con Suno ("Ponte sullo Stretto", tarantella chiptune),
+  sorgente in `sfx-src/raw/tema-suno.mp3` (non versionata; `tema()` in `build.py` ripiega su `~/Downloads`). Intro una
+  volta, poi loop di 64 battute 24,65-80,70 s con giuntura sfumata.
