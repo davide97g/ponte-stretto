@@ -84,12 +84,16 @@
       .nick button {
         cursor: pointer;
       }
-      .nick #share {
-        background: #ffd23a;
-        color: #2b2238;
-        box-shadow: 0 -3px 0 #8a5a10, 0 3px 0 #8a5a10, -3px 0 0 #8a5a10, 3px 0 0 #8a5a10, 0 6px 0 #00000055;
+      #share {
+        position: fixed;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        color: transparent;
+        cursor: pointer;
+        touch-action: manipulation;
       }
-      .nick #share[hidden] {
+      #share[hidden] {
         display: none;
       }
       @media (max-width: 380px) {
@@ -134,10 +138,10 @@
     <div id="safe"></div>
     <button id="mute" aria-label="audio"></button>
     <button id="ost" aria-label="colonna sonora" hidden></button>
+    <button type="button" id="share" aria-label="condividi" hidden></button>
     <form class="nick" id="nick" hidden autocomplete="off">
       <input name="nick" maxlength="16" placeholder="il tuo nick" aria-label="nick" enterkeyhint="done" />
       <button type="submit">ok</button>
-      <button type="button" id="share" hidden>condividi</button>
     </form>
     <script src="main.js"></script>
   </body>

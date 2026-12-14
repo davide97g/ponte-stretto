@@ -468,11 +468,66 @@ function showNick(on: boolean) {
 const shareBtn = document.getElementById("share") as HTMLButtonElement;
 let shareFile: File | null = null;
 const SHARE_URL = location.hostname === "videogiochi.davideghiotto.it" ? location.origin + location.pathname : "https://videogiochi.davideghiotto.it/ponte-stretto/";
-// l'immagine si prepara appena compare il tasto: su iPhone navigator.share vuole il file già pronto nel tocco
+// l'immagine (storia 1080×1920 per Instagram/TikTok) si prepara appena compare il tasto: su iPhone
+// navigator.share vuole il file già pronto dentro il tocco. Si compone in pixel di gioco (216×384) e si ingrandisce ×5.
+const SW = 216, SH = 384, SK = 5;
 function prepareShare() {
   shareFile = null;
+  const c = document.createElement("canvas");
+  c.width = SW;
+  c.height = SH;
+  const x = c.getContext("2d")!;
+  x.imageSmoothingEnabled = false;
+  // sfondo: il cielo e il cantiere di adesso, ritagliati attorno ai piloni (1:1, niente pixel stirati)
+  const scene = document.createElement("canvas");
+  scene.width = iw;
+  scene.height = ih;
+  const sc = scene.getContext("2d")!;
+  sc.imageSmoothingEnabled = false;
+  drawSky(sc);
+  sc.drawImage(layer, 0, 0);
+  const sx = Math.round(clamp(fieldX + fieldW / 2 - SW / 2, 0, Math.max(0, iw - SW)));
+  const sy = Math.round(clamp(topY - 300, 0, Math.max(0, ih - SH)));
+  x.fillStyle = SKY[0][2];
+  x.fillRect(0, 0, SW, SH);
+  x.drawImage(scene, sx, sy, SW, SH, Math.max(0, (SW - iw) / 2), Math.max(0, SH - ih), SW, SH);
+  // velo scuro in alto, dove sta il testo
+  for (let i = 0; i < 26; i++) {
+    x.fillStyle = `rgba(14,16,34,${(0.78 * (1 - i / 26)).toFixed(3)})`;
+    x.fillRect(0, i * 10, SW, 10);
+  }
+  const old = G.target(x);
+  try {
+    // titolo
+    const tw = 176;
+    G.nine("ui_wood", SW / 2 - tw / 2, 8, tw, 54, 6, 6);
+    G.text("PONTE SULLO", SW / 2, 21, T15);
+    G.text("STRETTO", SW / 2, 43, { f: "m", sc: 2, c: C.yellow, o: "#4a2a14", sh: "#3a1e0c" });
+    // punteggio
+    const nick = player().nick;
+    G.text(nick ? `${nick} ha fatto` : "ho fatto", SW / 2, 76, T10);
+    G.text(String(score), SW / 2, 102, { f: "m", sc: 3, c: C.white, o: C.ink, sh: "#000000" });
+    G.text(newBest ? "punti · NUOVO RECORD!" : "punti", SW / 2, 126, { c: newBest ? C.yellow : C.white, o: C.ink });
+    G.text(`${built} ${built === 1 ? "pilone" : "piloni"} · combo max x${maxCombo}`, SW / 2, 141, T21);
+    G.text(`spesi ${mld(spent)}`, SW / 2, 154, T16);
+    // il tweet del ministro
+    drawTweet(x, 4, 166, SW - 8, G.wrap(tweet, SW - 22, "s"));
+    // invito
+    const bw = 196, by = SH - 44;
+    G.nine("ui_btn_o", SW / 2 - bw / 2, by, bw, 34, 6, 6);
+    G.text("SUPERAMI, SE CI RIESCI", SW / 2, by + 10, T22);
+    G.text("videogiochi.davideghiotto.it", SW / 2, by + 23, T10);
+  } finally {
+    G.target(old);
+  }
+  const big = document.createElement("canvas");
+  big.width = SW * SK;
+  big.height = SH * SK;
+  const bx = big.getContext("2d")!;
+  bx.imageSmoothingEnabled = false;
+  bx.drawImage(c, 0, 0, SW * SK, SH * SK);
   const n = score;
-  G.cv.toBlob((b) => {
+  big.toBlob((b) => {
     if (b) shareFile = new File([b], `ponte-sullo-stretto-${n}.png`, { type: "image/png" });
   }, "image/png");
 }
@@ -506,6 +561,14 @@ async function doShare() {
   } catch {
     /* pazienza */
   }
+}
+// il bottone vero è trasparente, sopra quello disegnato
+let shareAt = "";
+function placeShare(x: number, y: number, w: number, h: number) {
+  const k = G.K / G.DPR, key = `${x},${y},${w},${h},${k}`;
+  if (key === shareAt) return;
+  shareAt = key;
+  Object.assign(shareBtn.style, { left: `${x * k}px`, top: `${y * k}px`, width: `${w * k}px`, height: `${h * k}px` });
 }
 shareBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
 shareBtn.addEventListener("click", (e) => {
@@ -1013,6 +1076,7 @@ function die() {
   A.musicLevel(0.18);
   buzz("die");
   keepAwake(false);
+  ostBtn.hidden = true; // a fine partita la nota coprirebbe il titolo
   newBest = score > best;
   if (newBest) {
     setTimeout(() => buzz("record"), 900);
@@ -1647,28 +1711,9 @@ function hudDead() {
   }
   // il tweet del ministro
   if (dT > 0.45) {
-    const cw = Math.min(iw - 12, 280), cx = Math.round(iw / 2 - cw / 2), ch = 28 + tweetLines.length * 13 + 14;
+    const cw = Math.min(iw - 12, 280);
     y += 3;
-    G.nine("ui_card", cx, y, cw, ch, 5, 5);
-    // avatar: la testa ritagliata dentro un tondino
-    G.ctx.fillStyle = "#cfe3f2";
-    G.ctx.fillRect(cx + 6, y + 5, 21, 18);
-    G.sprPart("sv_idle0", 3, 0, 21, 18, cx + 6, y + 5);
-    G.ctx.fillStyle = C.ink;
-    G.ctx.fillRect(cx + 6, y + 23, 21, 1);
-    G.text("Salveenee", cx + 30, y + 10, T11);
-    const nw = G.measure("Salveenee");
-    G.spr("ic_check", cx + 34 + nw + 4, y + 10);
-    G.text("@salveenee_official · ora", cx + 30, y + 21, T18);
-    let ty = y + 33;
-    for (const l of tweetLines) {
-      G.text(l, cx + 7, ty, T11);
-      ty += 13;
-    }
-    G.spr("ic_heart", cx + 11, ty + 2);
-    G.text(likes, cx + 18, ty + 2, T13);
-    G.text(`${(score * 37 + 412) % 9000} condivisioni`, cx + cw - 7, ty + 2, T19);
-    y += ch + 4;
+    y += drawTweet(ctx, Math.round(iw / 2 - cw / 2), y, cw, tweetLines) + 4;
   }
   G.text(String(score), iw / 2, y + 14, T20);
   y += 32;
@@ -1676,14 +1721,45 @@ function hudDead() {
   y += 13;
   G.text(`Spesi ${mld(spent)} · combo max x${maxCombo}`, iw / 2, y, T21);
   y += 10;
-  const bottom = (nickForm.hidden ? ih - safeB : nickTop) - 30;
+  const bottom = (nickForm.hidden ? ih - safeB : nickTop) - 30 - 26; // spazio per CONDIVIDI sotto RIPROVA
   if (y + 30 < bottom) y = panelBoard(y, Math.min(fieldW - 16, 210)) + 4;
   if (dT > 0.6) {
     const bw2 = 120, by = Math.min(y + 2, bottom + 2);
     const pl = Math.floor(t * 2) % 2 === 0;
     G.nine(pl ? "ui_btn_o" : "ui_btn_o2", iw / 2 - bw2 / 2, by + (pl ? 0 : 1), bw2, 20, 6, 6);
     G.text(isTouch ? "RIPROVA" : "SPAZIO: RIPROVA", iw / 2, by + 9 + (pl ? 0 : 1), T22);
+    if (!shareBtn.hidden) {
+      const sy = by + 26;
+      G.nine("ui_btn_g", iw / 2 - bw2 / 2, sy, bw2, 20, 6, 6);
+      G.text("CONDIVIDI", iw / 2, sy + 9, T17);
+      placeShare(iw / 2 - bw2 / 2, sy, bw2, 20);
+    }
   }
+}
+
+/** Il tweet di Salveenee (scheda bianca) in x,y largo cw; restituisce l'altezza. Disegna sul target di G. */
+function drawTweet(c: CanvasRenderingContext2D, cx: number, y: number, cw: number, lines: string[]) {
+  const ch = 28 + lines.length * 13 + 14;
+  G.nine("ui_card", cx, y, cw, ch, 5, 5);
+  // avatar: la testa ritagliata dentro un tondino
+  c.fillStyle = "#cfe3f2";
+  c.fillRect(cx + 6, y + 5, 21, 18);
+  G.sprPart("sv_idle0", 3, 0, 21, 18, cx + 6, y + 5);
+  c.fillStyle = C.ink;
+  c.fillRect(cx + 6, y + 23, 21, 1);
+  G.text("Salveenee", cx + 30, y + 10, T11);
+  const nw = G.measure("Salveenee");
+  G.spr("ic_check", cx + 34 + nw + 4, y + 10);
+  G.text("@salveenee_official · ora", cx + 30, y + 21, T18);
+  let ty = y + 33;
+  for (const l of lines) {
+    G.text(l, cx + 7, ty, T11);
+    ty += 13;
+  }
+  G.spr("ic_heart", cx + 11, ty + 2);
+  G.text(likes, cx + 18, ty + 2, T13);
+  G.text(`${(score * 37 + 412) % 9000} condivisioni`, cx + cw - 7, ty + 2, T19);
+  return ch;
 }
 
 // ---------- frame ----------
@@ -1752,10 +1828,7 @@ function draw() {
   }
   if (state === "play" || (state === "dead" && deadT < DEAD_IN)) hudPlay();
   if (state === "menu") hudMenu();
-  else if (state === "dead") {
-    hudDead();
-    if (ostRun) drawNote(ostBox.x + ostBox.w / 2, ostBox.y + ostBox.h / 2, !A.ostPlaying());
-  }
+  else if (state === "dead") hudDead();
   G.present();
 }
 
@@ -1799,6 +1872,7 @@ if (Q.has("test")) {
   };
   // solo per la copertina: niente ULTIM'ORA, icona audio e comparse
   (window as unknown as { __ponteOst: () => void }).__ponteOst = () => unlockOst();
+  (window as unknown as { __ponteShare: () => string | null }).__ponteShare = () => (shareFile ? URL.createObjectURL(shareFile) : null);
   (window as unknown as { __ponteClean: () => void }).__ponteClean = () => {
     ticker = null;
     cameo = null;
