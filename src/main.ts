@@ -6,6 +6,7 @@
 import * as A from "./audio";
 import * as G from "./gfx";
 import * as TX from "./text";
+import { buzz } from "./haptics";
 import { board, displayName, player, setNick, submit, type Board, type Row } from "./scores";
 
 import { liveScore } from "./scores";
@@ -368,7 +369,33 @@ function newGame() {
   A.musicStart();
   A.musicLevel(0.5);
   showNick(false);
+  keepAwake(true);
 }
+
+// ---------- schermo sempre acceso mentre si gioca ----------
+type Sentinel = { release(): Promise<void>; addEventListener(t: "release", f: () => void): void };
+let wake: Sentinel | null = null;
+async function keepAwake(on: boolean) {
+  const nav = navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<Sentinel> } };
+  try {
+    if (on && !wake && nav.wakeLock && !document.hidden) {
+      wake = await nav.wakeLock.request("screen");
+      wake.addEventListener("release", () => {
+        wake = null;
+      });
+    } else if (!on && wake) {
+      const w = wake;
+      wake = null;
+      await w.release();
+    }
+  } catch {
+    wake = null;
+  }
+}
+// tornando nella scheda il sistema ha già rilasciato il blocco: si riprende se la partita è in corso
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && state === "play") void keepAwake(true);
+});
 
 // ---------- input ----------
 function press() {
@@ -426,7 +453,58 @@ function measureNick() {
 function showNick(on: boolean) {
   if (!on && typing()) nickInput.blur();
   nickForm.hidden = !on;
+  shareBtn.hidden = !(on && state === "dead");
+  if (!shareBtn.hidden) prepareShare();
 }
+
+// ---------- condividi: la schermata di fine partita (col tweet del ministro) ----------
+const shareBtn = document.getElementById("share") as HTMLButtonElement;
+let shareFile: File | null = null;
+const SHARE_URL = location.hostname === "videogiochi.davideghiotto.it" ? location.origin + location.pathname : "https://videogiochi.davideghiotto.it/ponte-stretto/";
+// l'immagine si prepara appena compare il tasto: su iPhone navigator.share vuole il file già pronto nel tocco
+function prepareShare() {
+  shareFile = null;
+  const n = score;
+  G.cv.toBlob((b) => {
+    if (b) shareFile = new File([b], `ponte-sullo-stretto-${n}.png`, { type: "image/png" });
+  }, "image/png");
+}
+async function doShare() {
+  A.unlock();
+  A.sfxTap();
+  const text = `Ho costruito ${built} ${built === 1 ? "pilone" : "piloni"} del Ponte sullo Stretto (${score} punti, ${mld(spent)} spesi). Riesci a fare di meglio?`;
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  try {
+    if (shareFile && nav.canShare?.({ files: [shareFile] })) {
+      await navigator.share({ files: [shareFile], text, url: SHARE_URL } as ShareData);
+      return;
+    }
+    if (navigator.share) {
+      await navigator.share({ text, url: SHARE_URL });
+      return;
+    }
+  } catch {
+    return; // annullato
+  }
+  // desktop senza Web Share: scarica l'immagine e copia il testo
+  if (shareFile) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(shareFile);
+    a.download = shareFile.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${SHARE_URL}`);
+  } catch {
+    /* pazienza */
+  }
+}
+shareBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+shareBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  void doShare();
+});
 let lb: Board | null = null;
 let lbLoaded = false;
 async function refreshBoard() {
@@ -437,6 +515,7 @@ refreshBoard();
 
 function toMenu() {
   release();
+  keepAwake(false);
   A.growStop();
   state = "menu";
   resetWorld();
@@ -696,6 +775,7 @@ function landed() {
   anim("dust", 4, 12, ex, -2);
   burst(ex, 0, 6, "#d8cbb0", 70, 1);
   if (hit) for (let i = 0; i < 3; i++) anim("spark", 3, 14, ex + rand(-6, 6), rand(-6, 0));
+  buzz(perfect ? "perfect" : "place");
   if (perfect) {
     combo++;
     maxCombo = Math.max(maxCombo, combo);
@@ -744,7 +824,7 @@ function arrived() {
     confetti(sx(p.x + p.w * 0.3), topY - 12, 26, true);
     float(`INAUGURATO! (n. ${inaug})`, p.x + p.w / 2, -100, C.cream);
     A.sfxSnip();
-    A.sfxFanfare();
+    buzz("gold");
   }
   const b = built % LAP;
   // chi attraversa la prossima campata: operaio, ingegnere, auto di collaudo, o il ministro in persona
@@ -782,6 +862,7 @@ function arrived() {
     news("Arrivati a Messina! Salveenee taglia il nastro, il TAR annulla tutto: prima pietra (di nuovo)");
     flash = 1;
     A.sfxFanfare();
+    buzz("gold");
     for (let i = 0; i < 4; i++) firework();
     confetti(iw / 2, ih * 0.3, 60, true);
   } else if (built % 3 === 0 && b !== FLIP_AT) {
@@ -851,8 +932,11 @@ function die() {
   cameo = null;
   A.sfxGameOver();
   A.musicLevel(0.18);
+  buzz("die");
+  keepAwake(false);
   newBest = score > best;
   if (newBest) {
+    setTimeout(() => buzz("record"), 900);
     best = score;
     localStorage.setItem("ponte.best", String(best));
   }

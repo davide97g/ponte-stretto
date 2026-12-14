@@ -1,4 +1,5 @@
-// Audio tutto sintetizzato in WebAudio: effetti + un loop da tarantella (6/8, la minore).
+// Effetti: suoni veri (Mixkit + libreria approvata, sfx-src/build.py -> public/sfx). Sintetizzati solo la musica
+// (tarantella 6/8, la minore), la campata che cresce e le note intonate dei perfetti.
 // L'AudioContext nasce e riprende dentro il gesto (iOS), con un buffer muto al primo tocco.
 
 let ac: AudioContext | null = null;
@@ -31,8 +32,71 @@ export function unlock() {
     s.buffer = b;
     s.connect(ac.destination);
     s.start();
+    decodeAll();
   }
   if (ac.state !== "running") void ac.resume().catch(() => {});
+}
+
+// in background l'audio si ferma (iPhone: niente tarantella dalla tasca); riparte al primo tocco
+document.addEventListener("visibilitychange", () => {
+  if (ac && document.hidden) void ac.suspend().catch(() => {});
+});
+
+// ---------- campioni ----------
+const NAMES = [
+  "thud1", "thud2", "tick", "pop", "sparkle", "step1", "step2", "honk", "fall", "splash", "shutter", "snip",
+  "applause", "fanfare", "boom1", "boom2", "flip", "gameover", "click", "amb-sea",
+] as const;
+type Name = (typeof NAMES)[number];
+const bufs = new Map<Name, AudioBuffer>();
+// si scaricano subito, si decodificano quando c'è l'AudioContext (dopo il primo tocco)
+const raw = new Map<Name, Promise<ArrayBuffer | null>>(
+  NAMES.map((n) => [n, fetch(`sfx/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]),
+);
+function decodeAll() {
+  for (const n of NAMES) {
+    raw.get(n)!
+      .then((ab) => (ab && ac ? ac.decodeAudioData(ab) : null))
+      .then((b) => {
+        if (!b) return;
+        bufs.set(n, b);
+        if (n === "amb-sea") ambStart();
+      })
+      .catch(() => {});
+  }
+}
+let lastPick = -1;
+function play(name: Name | readonly Name[], vol = 1, rate = 1, jit = 0.04, at = 0) {
+  if (!ac || !master) return;
+  let n: Name;
+  if (typeof name === "string") n = name;
+  else {
+    let i = Math.floor(Math.random() * name.length);
+    if (name.length > 1 && i === lastPick) i = (i + 1) % name.length;
+    lastPick = i;
+    n = name[i];
+  }
+  const b = bufs.get(n);
+  if (!b) return;
+  const src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = b;
+  src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * jit);
+  g.gain.value = vol;
+  src.connect(g).connect(master);
+  src.start(ac.currentTime + at);
+}
+// mare e gabbiani sempre sotto, piano
+let amb: AudioBufferSourceNode | null = null;
+function ambStart() {
+  const b = bufs.get("amb-sea");
+  if (!ac || !master || !b || amb) return;
+  const g = ac.createGain();
+  g.gain.value = 0.16;
+  amb = ac.createBufferSource();
+  amb.buffer = b;
+  amb.loop = true;
+  amb.connect(g).connect(master);
+  amb.start();
 }
 
 export function setMuted(m: boolean) {
@@ -109,53 +173,29 @@ export function growStop() {
   growOsc = null;
   growGain = null;
 }
-export const sfxRatchet = () => ac && tone(1700, now(), 0.025, "square", 0.03);
-export const sfxThud = () => {
-  if (!ac) return;
-  tone(110, now(), 0.28, "sine", 0.5, 38);
-  noise(now(), 0.18, 0.35, "lowpass", 900, 200);
-};
-export const sfxStep = (hi: boolean) => ac && tone(hi ? 900 : 760, now(), 0.04, "triangle", 0.05);
-export const sfxOk = () => {
-  if (!ac) return;
-  tone(784, now(), 0.12, "triangle", 0.18);
-  tone(1047, now() + 0.07, 0.18, "triangle", 0.18);
-};
+export const sfxRatchet = () => play("tick", 0.22, 1.25, 0.08);
+export const sfxThud = () => play(["thud1", "thud2"], 0.95, 0.9, 0.06);
+export const sfxStep = (hi: boolean) => play(hi ? "step1" : "step2", 0.2, 1.1, 0.1);
+export const sfxOk = () => play("pop", 0.55);
 export const sfxPerfect = (combo: number) => {
   if (!ac) return;
   const b = 1 + Math.min(combo, 8) * 0.06;
-  [0, 0.06, 0.12, 0.18].forEach((d, i) => tone(880 * b * [1, 1.26, 1.5, 2][i], now() + d, 0.2, "square", 0.07));
-  noise(now(), 0.25, 0.08, "highpass", 7000);
+  [0, 0.06, 0.12, 0.18].forEach((d, i) => tone(880 * b * [1, 1.26, 1.5, 2][i], now() + d, 0.2, "square", 0.05));
+  play("sparkle", 0.5, b, 0.02);
 };
-export const sfxFall = () => ac && tone(900, now(), 0.7, "sine", 0.18, 160);
-export const sfxSplash = () => {
-  if (!ac) return;
-  noise(now(), 0.9, 0.6, "bandpass", 1600, 250);
-  noise(now() + 0.05, 0.5, 0.3, "highpass", 3000, 6000);
-  tone(70, now(), 0.4, "sine", 0.45, 30);
-};
-export const sfxHonk = () => {
-  if (!ac) return;
-  tone(440, now(), 0.11, "square", 0.08);
-  tone(554, now() + 0.13, 0.13, "square", 0.08);
-};
-export const sfxGull = () => {
-  if (!ac) return;
-  const v = 0.035;
-  tone(1900, now(), 0.16, "sine", v, 1300);
-  tone(2000, now() + 0.2, 0.2, "sine", v, 1250);
-};
-export const sfxGameOver = () => {
-  if (!ac) return;
-  [0, 0.18, 0.36, 0.6].forEach((d, i) => tone([392, 370, 349, 262][i], now() + d, i === 3 ? 0.6 : 0.2, "sawtooth", 0.08));
-};
+export const sfxFall = () => play("fall", 0.6, 1.15, 0.02);
+export const sfxSplash = () => play("splash", 1, 1, 0.05);
+export const sfxHonk = () => play("honk", 0.7, 1.05, 0.03);
+// i gabbiani sono nel loop del mare
+export const sfxGull = () => {};
+export const sfxGameOver = () => play("gameover", 0.75, 1, 0, 0.35);
 export const sfxStart = () => {
   if (!ac) return;
   tone(523, now(), 0.1, "triangle", 0.2);
   tone(659, now() + 0.08, 0.1, "triangle", 0.2);
   tone(784, now() + 0.16, 0.22, "triangle", 0.2);
 };
-export const sfxTap = () => ac && tone(620, now(), 0.05, "triangle", 0.12);
+export const sfxTap = () => play("click", 0.6);
 
 // ---------- musica: tarantella originale ----------
 // 24 crome = 4 battute di 6/8. La - Mi - La - Fa/Mi.
@@ -196,26 +236,10 @@ export function musicTick() {
 
 // ---------- satira: forbici, selfie, fanfara, fuochi, ribaltone ----------
 export const sfxSnip = () => {
-  if (!ac) return;
-  noise(now(), 0.05, 0.25, "highpass", 4000);
-  noise(now() + 0.09, 0.06, 0.3, "highpass", 3500);
+  play("snip", 0.8);
+  play("applause", 0.45, 1, 0.02, 0.15);
 };
-export const sfxShutter = () => {
-  if (!ac) return;
-  noise(now(), 0.03, 0.3, "bandpass", 2500);
-  noise(now() + 0.06, 0.05, 0.25, "bandpass", 1800);
-};
-export const sfxFanfare = () => {
-  if (!ac) return;
-  [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, now() + 0.12 + i * 0.1, i === 5 ? 0.4 : 0.12, "square", 0.06));
-};
-export const sfxBoom = () => {
-  if (!ac) return;
-  noise(now(), 0.5, 0.22, "lowpass", 1400, 120);
-  noise(now() + 0.1, 0.4, 0.05, "highpass", 6000, 3000);
-};
-export const sfxFlip = () => {
-  if (!ac) return;
-  tone(220, now(), 0.5, "sawtooth", 0.06, 880);
-  tone(880, now() + 0.25, 0.5, "sawtooth", 0.05, 220);
-};
+export const sfxShutter = () => play("shutter", 0.7);
+export const sfxFanfare = () => play("fanfare", 0.6, 1, 0, 0.1);
+export const sfxBoom = () => play(["boom1", "boom2"], 0.45, 1, 0.1);
+export const sfxFlip = () => play("flip", 0.75, 1, 0.03);
