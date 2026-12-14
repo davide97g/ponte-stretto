@@ -11,3 +11,6 @@ sintetizzate in `src/audio.ts`.
   boom 3104, 2994 · amb-sea 1185.
 - **Libreria SFX approvata dei reel** (`design/`, anche questa Mixkit): flip (glitch-rewind), gameover
   (trombone-disappoint).
+- **Colonna sonora dell'easter egg** (`ost.mp3`, oltre 20 punti): un giro di 123 s da "2 hours of Salvini che elenca
+  cose lo-fi" (YouTube `mNyethAqJzk`, canale Lo-Fi Goliardica, musica di LAKEY INSPIRED), tagliato da `ost()` in
+  `build.py`. Nessuna licenza esplicita: scelta di Davide.

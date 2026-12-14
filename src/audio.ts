@@ -243,3 +243,61 @@ export const sfxShutter = () => play("shutter", 0.7);
 export const sfxFanfare = () => play("fanfare", 0.6, 1, 0, 0.1);
 export const sfxBoom = () => play(["boom1", "boom2"], 0.45, 1, 0.1);
 export const sfxFlip = () => play("flip", 0.75, 1, 0.03);
+
+// ---------- easter egg: la colonna sonora sbloccata (lo-fi, public/sfx/ost.mp3, un giro del brano in loop) ----------
+// Si scarica solo quando serve (la partita si avvicina al traguardo), suona sul bus della musica al posto della
+// tarantella: musicLevel la abbassa a fine partita come l'altra.
+let ostRaw: Promise<ArrayBuffer | null> | null = null;
+let ostBuf: AudioBuffer | null = null;
+let ostSrc: AudioBufferSourceNode | null = null;
+let ostG: GainNode | null = null;
+let ostWant = false;
+export function ostPrefetch() {
+  if (!ostRaw) ostRaw = fetch("sfx/ost.mp3").then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+}
+async function ostLoad() {
+  ostPrefetch();
+  if (ostBuf) return ostBuf;
+  const ab = await ostRaw;
+  if (!ab || !ac) return null;
+  try {
+    ostBuf = await ac.decodeAudioData(ab.slice(0));
+  } catch {
+    ostBuf = null;
+  }
+  return ostBuf;
+}
+export const ostPlaying = () => ostWant;
+export async function ostPlay() {
+  if (!ac || !music || ostWant) return;
+  ostWant = true;
+  playing = false; // via la tarantella
+  const b = await ostLoad();
+  if (!b || !ac || !music || !ostWant || ostSrc) return;
+  ostG = ac.createGain();
+  ostG.gain.setValueAtTime(0.0001, ac.currentTime);
+  ostG.gain.exponentialRampToValueAtTime(1.6, ac.currentTime + 1.2);
+  ostSrc = ac.createBufferSource();
+  ostSrc.buffer = b;
+  ostSrc.loop = true;
+  // l'mp3 ha qualche ms di silenzio (encoder) in testa e in coda: il giro salta i campioni muti ai bordi
+  const d = b.getChannelData(0);
+  let i0 = 0, i1 = d.length - 1;
+  while (i0 < d.length && Math.abs(d[i0]) < 1e-4) i0++;
+  while (i1 > i0 && Math.abs(d[i1]) < 1e-4) i1--;
+  ostSrc.loopStart = i0 / b.sampleRate;
+  ostSrc.loopEnd = (i1 + 1) / b.sampleRate;
+  ostSrc.connect(ostG).connect(music);
+  ostSrc.start(0, ostSrc.loopStart);
+}
+/** Toglie la colonna sonora; `back` rimette la tarantella. */
+export function ostStop(back = true) {
+  ostWant = false;
+  if (ostSrc && ostG && ac) {
+    ostG.gain.setTargetAtTime(0.0001, ac.currentTime, 0.15);
+    ostSrc.stop(ac.currentTime + 0.8);
+  }
+  ostSrc = null;
+  ostG = null;
+  if (back) musicStart();
+}

@@ -67,6 +67,7 @@ let clouds: HTMLCanvasElement[] = [];
 let strip: HTMLCanvasElement;
 let gen = 0; // generazione del layout: i piloni in cache si ridisegnano quando cambia
 let muteBox = { x: 0, y: 0, w: 20, h: 20 };
+let ostBox = { x: 0, y: 0, w: 20, h: 20 };
 let nickTop = 0;
 
 function resize() {
@@ -94,6 +95,7 @@ function resize() {
   gen++;
   const r = muteBtn.getBoundingClientRect();
   muteBox = { x: Math.round(G.fromCss(r.left)), y: Math.round(G.fromCss(r.top)), w: Math.round(G.fromCss(r.width)), h: Math.round(G.fromCss(r.height)) };
+  ostBox = { x: muteBox.x - muteBox.w - Math.round(G.fromCss(4)), y: muteBox.y, w: muteBox.w, h: muteBox.h };
   measureNick();
 }
 
@@ -363,6 +365,10 @@ function newGame() {
   cameo = null;
   festa = 0;
   state = "play";
+  ostRun = false;
+  ostBanner = -1;
+  ostBtn.hidden = true;
+  if (A.ostPlaying()) A.ostStop(false);
   callout = { text: "PRIMA PIETRA", sub: "(di nuovo)", life: 0 };
   news("Posata la prima pietra del Ponte (di nuovo). Salveenee la bacia col rosario");
   A.sfxStart();
@@ -515,6 +521,9 @@ refreshBoard();
 
 function toMenu() {
   release();
+  ostRun = false;
+  ostBtn.hidden = true;
+  if (A.ostPlaying()) A.ostStop();
   keepAwake(false);
   A.growStop();
   state = "menu";
@@ -566,6 +575,71 @@ muteBtn.addEventListener("pointerdown", (e) => {
   toggleMute();
 });
 
+// ---------- easter egg: oltre OST_AT punti si sblocca la colonna sonora ----------
+// "Salvini che elenca cose" in lo-fi (canale YouTube Lo-Fi Goliardica): un banner in fondo allo schermo, la
+// tarantella lascia il posto al brano, e accanto al volume compare la nota per toglierlo (scelta ricordata).
+const OST_AT = 20;
+const OST_SHOW = 5.5; // secondi del banner
+let ostRun = false, ostBanner = -1;
+const ostBtn = document.getElementById("ost") as HTMLButtonElement;
+const ostOff = () => localStorage.getItem("ponte.ost") === "0";
+function unlockOst() {
+  ostRun = true;
+  ostBanner = 0;
+  ostBtn.hidden = false;
+  if (!ostOff()) void A.ostPlay();
+  buzz("gold");
+}
+ostBtn.addEventListener("pointerdown", (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  A.unlock();
+  if (A.ostPlaying()) {
+    A.ostStop();
+    localStorage.setItem("ponte.ost", "0");
+  } else {
+    void A.ostPlay();
+    localStorage.setItem("ponte.ost", "1");
+  }
+});
+// nota musicale in pixel (♫), come le icone del volume: contorno scuro, crema; barrata in rosso se spenta
+const NOTE = ["....########", "....########", "....#......#", "....#......#", "....#......#", "..###....###", ".####...####", ".####...####", "..##.....##."];
+function drawNote(cx: number, cy: number, off: boolean) {
+  const x0 = Math.round(cx - 6), y0 = Math.round(cy - 5);
+  for (const [dx, dy, col] of [[-1, 0, C.ink], [1, 0, C.ink], [0, -1, C.ink], [0, 1, C.ink], [0, 0, off ? "#c8c4b4" : C.cream]] as const) {
+    ctx.fillStyle = col;
+    for (let y = 0; y < NOTE.length; y++) for (let x = 0; x < 12; x++) if (NOTE[y][x] === "#") ctx.fillRect(x0 + x + dx, y0 + y + dy, 1, 1);
+  }
+  if (off) {
+    for (let i = -1; i <= 12; i++) {
+      ctx.fillStyle = C.ink;
+      ctx.fillRect(x0 + i, y0 + 10 - Math.round(i * 0.85) - 1, 2, 3);
+    }
+    for (let i = -1; i <= 12; i++) {
+      ctx.fillStyle = C.red;
+      ctx.fillRect(x0 + i, y0 + 10 - Math.round(i * 0.85), 2, 1);
+    }
+  }
+}
+function hudOst() {
+  if (!ostRun) return;
+  drawNote(ostBox.x + ostBox.w / 2, ostBox.y + ostBox.h / 2, !A.ostPlaying());
+  if (ostBanner < 0 || ostBanner > OST_SHOW) return;
+  // banner in fondo, sul mare: entra dal basso, resta, riscende
+  const k = Math.min(1, ostBanner / 0.35, (OST_SHOW - ostBanner) / 0.35);
+  const bw = Math.min(fieldW - 8, 230), bh = 44;
+  const bx = Math.round(iw / 2 - bw / 2);
+  const by = Math.round(ih - safeB + 2 - (bh + 8) * k * (2 - k));
+  G.nine("ui_card", bx, by, bw, bh, 5, 5);
+  const pulse = Math.floor(t * 3) % 2 === 0;
+  G.text("EASTER EGG SBLOCCATO!", iw / 2, by + 10, pulse ? T16 : T10);
+  G.text("colonna sonora:", iw / 2, by + 22, T3);
+  G.text("Salvini che elenca cose (lo-fi)", iw / 2, by + 33, T5);
+  const tw = G.measure("EASTER EGG SBLOCCATO!") / 2 + 12;
+  drawNote(iw / 2 - tw, by + 10, false);
+  drawNote(iw / 2 + tw, by + 10, false);
+}
+
 // ---------- update (passo fisso) ----------
 const STEP = 1 / 120;
 let yearStr = "2032*"; // aggiornato a ogni giro (resetWorld / Messina)
@@ -579,6 +653,7 @@ function update(dt: number) {
   cheerT = Math.max(0, cheerT - dt);
   cameoCool = Math.max(0, cameoCool - dt);
   festa = Math.max(0, festa - dt);
+  if (ostBanner >= 0) ostBanner += dt;
   walker.swap = Math.max(0, walker.swap - dt * 3);
   spentShown += (spent - spentShown) * Math.min(1, dt * 5);
   progShown += (prog - progShown) * Math.min(1, dt * 1.6);
@@ -812,6 +887,8 @@ function arrived() {
   const bonus = perfect ? Math.min(combo, 5) : 0;
   score += 1 + bonus;
   scorePop = 1;
+  if (score >= OST_AT - 8) A.ostPrefetch();
+  if (score >= OST_AT && !ostRun) unlockOst();
   if (perfect) cheerT = 0.7;
   spent += perfect ? 0.05 : rand(0.12, 0.34);
   const p = pylons[cur];
@@ -1097,7 +1174,9 @@ function drawBack(c: CanvasRenderingContext2D) {
   drawPlane(c);
   // Sicilia lontana con l'Etna (si avvicina)
   const sic = G.SP.bg_sicily;
-  const etnaX = Math.round(iw * (0.84 - p * 0.3) - sic[2] * 0.835);
+  // la cima sta a 0,835 dello sprite e il fianco destro scende per altri ~80 px: sugli schermi stretti si sposta a
+  // sinistra quanto basta a farlo stare tutto dentro
+  const etnaX = Math.round(Math.min(iw * 0.84, iw - 82) - iw * p * 0.3 - sic[2] * 0.835);
   G.sprTL("bg_sicily", etnaX, horizonY - sic[3] + 1);
   // fumo dell'Etna
   const ex = etnaX + Math.round(sic[2] * 0.835), ey = horizonY - sic[3] + 10;
@@ -1121,7 +1200,9 @@ function drawBack(c: CanvasRenderingContext2D) {
   }
   // colline calabresi (a tegola) + costa della Calabria (si allontana)
   const cal = G.SP.bg_calabria;
-  const cx = Math.round(iw * 0.02 - cal[2] * 0.36 - p * iw * 1.1);
+  // sugli schermi stretti la scogliera arretra un po': l'Etna (spostato a sinistra per starci tutto) resta libero
+  const narrow = Math.max(0, Math.round((330 - iw) * 0.3));
+  const cx = Math.round(iw * 0.02 - cal[2] * 0.36 - p * iw * 1.1) - narrow;
   const hills = G.SP.bg_hills;
   for (let x = cx + Math.round(cal[2] * 0.55) - hills[2]; x > -hills[2]; x -= hills[2]) G.sprTL("bg_hills", x, horizonY - hills[3] + 2);
   G.sprTL("bg_hills", cx + Math.round(cal[2] * 0.55) - hills[2], horizonY - hills[3] + 2);
@@ -1388,6 +1469,7 @@ function hudPlay() {
   G.text(hScore, scX, top + 14 - Math.round(Math.sin(scorePop * Math.PI) * 4), { f: "m", sc: 2, c: scorePop > 0.6 ? C.yellow : C.white, o: C.ink, sh: "#00000088" });
   // mute
   G.spr(A.isMuted() ? "ic_mute" : "ic_sound", muteBox.x + muteBox.w / 2, muteBox.y + muteBox.h / 2);
+  hudOst();
   // Calabria -> Sicilia
   const pw = Math.min(fieldW - 30, 150), px = Math.round(iw / 2 - pw / 2), py = top + 36;
   G.text("Calabria", px, py - 1, T8);
@@ -1668,7 +1750,10 @@ function draw() {
   }
   if (state === "play" || (state === "dead" && deadT < DEAD_IN)) hudPlay();
   if (state === "menu") hudMenu();
-  else if (state === "dead") hudDead();
+  else if (state === "dead") {
+    hudDead();
+    if (ostRun) drawNote(ostBox.x + ostBox.w / 2, ostBox.y + ostBox.h / 2, !A.ostPlaying());
+  }
   G.present();
 }
 
@@ -1711,6 +1796,7 @@ if (Q.has("test")) {
     nextN = pylons[pylons.length - 1].n + 1;
   };
   // solo per la copertina: niente ULTIM'ORA, icona audio e comparse
+  (window as unknown as { __ponteOst: () => void }).__ponteOst = () => unlockOst();
   (window as unknown as { __ponteClean: () => void }).__ponteClean = () => {
     ticker = null;
     cameo = null;

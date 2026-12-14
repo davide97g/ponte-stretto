@@ -119,3 +119,34 @@ cut("gameover", "design:trombone-disappoint", 0.0, 2.6, fo=0.6)
 cut("click", 2568, 0.0, 0.2, fo=0.06)
 # ambiente: mare e gabbiani in loop
 cut("amb-sea", 1185, 2.0, 14.0, loop=1.5, peak=-3)
+
+# ---------- easter egg: colonna sonora (oltre 20 punti) ----------
+# "2 hours of Salvini che elenca cose lo-fi" (YouTube mNyethAqJzk, Lo-Fi Goliardica; musica di LAKEY INSPIRED).
+# Il video è un mix di ~32,5 min ripetuto tre volte; il beat torna ogni 20,5715 s. Si tiene un giro di 6 beat
+# (123,43 s) da "Non mi piace San Giovanni" a "viva la libertà e la democrazia": la fine cade nella pausa di sola
+# musica e sfuma nell'inizio per 1,5 s, a tempo. Mono 96k, loudnorm -16 LUFS.
+def ost():
+    A, L, X = 302.4, 6 * 20.5715, 1.5
+    raw = os.path.join(RAW, "ost-src.wav")
+    if not os.path.exists(raw):
+        os.makedirs(RAW, exist_ok=True)
+        subprocess.run(["yt-dlp", "-q", "--no-update", "-f", "bestaudio", "--download-sections", "*290-460", "-x",
+                        "--audio-format", "wav", "-o", os.path.join(RAW, "ost-src.%(ext)s"),
+                        "https://www.youtube.com/watch?v=mNyethAqJzk"], check=True)
+    off = 290.0  # ost-src.wav parte da qui
+    x = subprocess.run(["ffmpeg", "-v", "error", "-i", raw, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
+                       capture_output=True, check=True).stdout
+    x = np.frombuffer(x, dtype=np.float32)
+    a = int((A - off) * SR); n = int(L * SR); c = int(X * SR)
+    body = x[a:a + n].copy(); tail = x[a + n:a + n + c]
+    w = np.linspace(0, 1, c)
+    body[:c] = body[:c] * np.sqrt(w) + tail * np.sqrt(1 - w)
+    tmp = os.path.join(OUT, ".ost.f32")
+    body.astype(np.float32).tofile(tmp)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", tmp,
+                    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", str(SR), "-codec:a", "libmp3lame", "-b:a", "96k",
+                    os.path.join(OUT, "ost.mp3")], check=True)
+    os.remove(tmp)
+    print(f"ost            {len(body)/SR:5.2f}s  <- YouTube mNyethAqJzk {A}s")
+
+ost()
